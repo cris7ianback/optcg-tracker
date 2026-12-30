@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Correo confirmado — Biblioteca Ohara</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #faf6ee;
+        color: #1c1917;
+        padding: 24px;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #121110;
+          color: #f5f0e6;
+        }
+        .card {
+          background: #1b1917 !important;
+          border-color: #312c27 !important;
+        }
+        p {
+          color: #a8a29e !important;
+        }
+      }
+      .card {
+        max-width: 420px;
+        width: 100%;
+        background: #ffffff;
+        border: 1px solid #e4dac8;
+        border-radius: 24px;
+        padding: 36px 28px;
+        text-align: center;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.08);
+      }
+      .badge {
+        width: 64px;
+        height: 64px;
+        margin: 0 auto 20px;
+        border-radius: 50%;
+        background: rgba(21, 128, 61, 0.12);
+        color: #15803d;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 30px;
+        font-weight: 800;
+      }
+      h1 {
+        margin: 0 0 10px;
+        font-size: 1.45rem;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0 0 22px;
+        font-size: 0.95rem;
+        line-height: 1.6;
+        color: #57534e;
+      }
+      .btn {
+        display: inline-block;
+        background: #15803d;
+        color: #ffffff;
+        text-decoration: none;
+        font-weight: 700;
+        font-size: 0.9rem;
+        padding: 12px 24px;
+        border-radius: 999px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="badge">✓</div>
+      <h1>¡Correo confirmado!</h1>
+      <p>
+        Tu cuenta de <strong>Biblioteca Ohara</strong> ya está verificada y lista para sincronizar
+        tu colección en la nube.
+      </p>
+      <div style="display:flex;flex-direction:column;gap:10px;align-items:center;">
+        <a class="btn" href="com.cris7ianback.logposetcg://">Abrir app en Android</a>
+        <a style="color:#15803d;font-size:0.88rem;font-weight:600;text-decoration:none;" href="./">Ir a Biblioteca Ohara Web →</a>
+      </div>
+    </main>
+  </body>
+</html>

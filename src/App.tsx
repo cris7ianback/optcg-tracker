@@ -541,7 +541,7 @@ export default function App() {
             className="flex items-center gap-2.5 text-left transition hover:opacity-85"
           >
             <img
-              src="/icon-192.png"
+              src="./icon-192.png"
               alt="Biblioteca Ohara"
               className="h-8 w-8 rounded-xl border border-[var(--border-soft)] object-cover shadow-xs"
             />
