@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.cris7ianback.logposetcg',
-  appName: 'Log Pose TCG',
+  appName: 'Biblioteca Ohara',
   webDir: 'dist',
   android: {
     allowMixedContent: false,

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Compass, Loader2 } from 'lucide-react';
-import { prefetchSetCards } from '../services/optcgApi';
+import { OFFICIAL_SET_COVERS } from '../data/setCovers';
+import { getFallbackSetCoverUrl, prefetchSetCards } from '../services/optcgApi';
 import type { CardLanguage, CardSet, CollectionMap } from '../types/tcg';
 
 type SeaTab = 'booster' | 'special' | 'starter';
@@ -8,6 +9,7 @@ type SeaTab = 'booster' | 'special' | 'starter';
 interface WorldMapProps {
   sets: CardSet[];
   setTotals: Record<string, number>;
+  setCovers: Record<string, string>;
   loadingSets: boolean;
   language: CardLanguage;
   collection: CollectionMap;
@@ -31,6 +33,7 @@ interface MapPoint {
 export function WorldMap({
   sets,
   setTotals,
+  setCovers,
   loadingSets,
   language,
   collection,
@@ -203,9 +206,12 @@ export function WorldMap({
                       : ownedCount > 0
                       ? 12
                       : 0;
-                  const radius = 25;
+                  const radius = 32;
                   const circumference = 2 * Math.PI * radius;
                   const dashOffset = circumference - (pct / 100) * circumference;
+                  const officialCover = OFFICIAL_SET_COVERS[set.id];
+                  const coverUrl =
+                    officialCover ?? setCovers[set.id] ?? getFallbackSetCoverUrl(set, language);
 
                   return (
                     <button
@@ -226,21 +232,40 @@ export function WorldMap({
                           {pct}%
                         </span>
                       )}
-                      {/* Circular Island Node */}
-                      <div className="relative flex h-14 w-14 items-center justify-center rounded-full bg-[#0b1220] transition-transform duration-200 group-hover:scale-110">
-                        <svg className="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 56 56">
+                      {/* Circular Island Node with Official Expansion Box/Pack Cover */}
+                      <div className="relative flex h-[70px] w-[70px] items-center justify-center rounded-full bg-[#0b1220] transition-transform duration-200 group-hover:scale-110">
+                        <div className="absolute inset-1.5 overflow-hidden rounded-full bg-slate-900/95">
+                          <img
+                            src={coverUrl}
+                            alt={set.name}
+                            loading="lazy"
+                            decoding="async"
+                            referrerPolicy="no-referrer"
+                            className={`h-full w-full transition duration-200 group-hover:scale-105 ${
+                              officialCover
+                                ? 'object-contain p-1 opacity-95 group-hover:opacity-100'
+                                : 'object-cover object-top opacity-80 group-hover:opacity-100'
+                            }`}
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-transparent to-transparent" />
+                        </div>
+
+                        <svg className="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 68 68">
                           <circle
-                            cx="28"
-                            cy="28"
+                            cx="34"
+                            cy="34"
                             r={radius}
                             fill="none"
-                            stroke="rgba(148, 163, 184, 0.16)"
+                            stroke="rgba(148, 163, 184, 0.22)"
                             strokeWidth="2"
                           />
                           {pct > 0 && (
                             <circle
-                              cx="28"
-                              cy="28"
+                              cx="34"
+                              cy="34"
                               r={radius}
                               fill="none"
                               stroke={set.accentColor}
@@ -258,7 +283,7 @@ export function WorldMap({
                           style={{ boxShadow: `0 0 24px ${set.accentColor}44` }}
                         />
 
-                        <span className="relative text-[11px] font-bold tracking-tight text-slate-100 group-hover:text-white">
+                        <span className="relative mt-8 rounded-full bg-slate-950/85 px-1.5 py-px text-[10px] font-bold tracking-tight text-white backdrop-blur-xs">
                           {set.code}
                         </span>
                       </div>
@@ -282,38 +307,61 @@ export function WorldMap({
 
             {/* Mobile Vertical Route Map */}
             <div className="relative px-6 py-8 md:hidden">
-              <div className="absolute top-10 bottom-10 left-11 border-l border-dashed border-slate-700/70" />
+              <div className="absolute top-10 bottom-10 left-12 border-l border-dashed border-slate-700/70" />
               <div className="space-y-4">
-                {points.map(({ set, ownedCount, cachedTotal }) => (
-                  <button
-                    key={set.id}
-                    type="button"
-                    onClick={() => onSelectSet(set)}
-                    onTouchStart={() => prefetchSetCards(set, language)}
-                    className="group relative flex w-full items-center gap-4 text-left"
-                  >
-                    <div
-                      className="relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border bg-[#0b1220] text-[10px] font-bold text-slate-100 transition group-hover:scale-105"
-                      style={{
-                        borderColor: ownedCount > 0 ? set.accentColor : 'rgba(148,163,184,0.25)',
-                      }}
+                {points.map(({ set, ownedCount, cachedTotal }) => {
+                  const officialCover = OFFICIAL_SET_COVERS[set.id];
+                  const coverUrl =
+                    officialCover ?? setCovers[set.id] ?? getFallbackSetCoverUrl(set, language);
+                  return (
+                    <button
+                      key={set.id}
+                      type="button"
+                      onClick={() => onSelectSet(set)}
+                      onTouchStart={() => prefetchSetCards(set, language)}
+                      className="group relative flex w-full items-center gap-4 text-left"
                     >
-                      {set.code}
-                    </div>
-                    <div className="min-w-0 flex-1 border-b border-slate-800/60 pb-3">
-                      <p className="truncate text-sm font-medium text-slate-200 group-hover:text-white">
-                        {set.name}
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        {ownedCount > 0
-                          ? cachedTotal
-                            ? `${ownedCount} de ${cachedTotal} variantes`
-                            : `${ownedCount} variantes en colección`
-                          : 'Explorar isla →'}
-                      </p>
-                    </div>
-                  </button>
-                ))}
+                      <div
+                        className="relative z-10 flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-[#0b1220] transition group-hover:scale-105"
+                        style={{
+                          borderColor: ownedCount > 0 ? set.accentColor : 'rgba(148,163,184,0.28)',
+                        }}
+                      >
+                        <img
+                          src={coverUrl}
+                          alt={set.name}
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          className={`h-full w-full ${
+                            officialCover
+                              ? 'object-contain p-1 opacity-95'
+                              : 'object-cover object-top opacity-85'
+                          }`}
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-transparent to-transparent" />
+                        <span className="relative mt-6 rounded-full bg-slate-950/80 px-1 text-[9px] font-bold text-white">
+                          {set.code}
+                        </span>
+                      </div>
+                      <div className="min-w-0 flex-1 border-b border-slate-800/60 pb-3">
+                        <p className="truncate text-sm font-medium text-slate-200 group-hover:text-white">
+                          {set.name}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          {ownedCount > 0
+                            ? cachedTotal
+                              ? `${ownedCount} de ${cachedTotal} variantes`
+                              : `${ownedCount} variantes en colección`
+                            : 'Explorar isla →'}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </>

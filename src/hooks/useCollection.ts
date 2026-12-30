@@ -268,7 +268,7 @@ export function useCollection(): UseCollectionResult {
   const exportJson = useCallback(() => {
     return JSON.stringify(
       {
-        app: 'Log Pose TCG',
+        app: 'Biblioteca Ohara',
         exportedAt: new Date().toISOString(),
         collection,
         wishlist,

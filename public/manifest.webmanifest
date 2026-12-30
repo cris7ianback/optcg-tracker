@@ -1,17 +1,23 @@
 {
-  "name": "Log Pose TCG — One Piece Card Tracker",
-  "short_name": "Log Pose TCG",
-  "description": "Llevá el control de tu colección de cartas de One Piece TCG en Web y Android.",
+  "name": "Biblioteca Ohara",
+  "short_name": "Biblioteca Ohara",
+  "description": "Llevá el control de tu colección de cartas TCG en Web y Android.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0b1120",
-  "theme_color": "#0b1120",
+  "background_color": "#060911",
+  "theme_color": "#060911",
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]

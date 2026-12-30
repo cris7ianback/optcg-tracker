@@ -4,7 +4,6 @@ import {
   ArrowUp,
   Cloud,
   CloudOff,
-  Compass,
   Download,
   History,
   Info,
@@ -24,10 +23,11 @@ import { CardDetailModal } from './components/CardDetailModal';
 import { CardVisual } from './components/CardVisual';
 import { WorldMap } from './components/WorldMap';
 import {
+  fetchAllSetMeta,
   fetchAllSets,
-  fetchAllSetTotals,
   fetchSetCards,
   flattenCards,
+  getStoredSetCovers,
   getStoredSetTotals,
   searchGlobalCards,
 } from './services/optcgApi';
@@ -72,6 +72,7 @@ export default function App() {
   const [language, setLanguage] = useState<CardLanguage>('EN');
   const [sets, setSets] = useState<CardSet[]>([]);
   const [setTotals, setSetTotals] = useState<Record<string, number>>(() => getStoredSetTotals('EN'));
+  const [setCovers, setSetCovers] = useState<Record<string, string>>(() => getStoredSetCovers('EN'));
   const [loadingSets, setLoadingSets] = useState(true);
 
   // Global search from Map view
@@ -155,11 +156,12 @@ export default function App() {
     };
   }, [selectedDetail, authOpen]);
 
-  // Load full list of sets for selected language (EN or JP), then hydrate exact totals
+  // Load full list of sets for selected language (EN or JP), then hydrate exact totals & covers
   useEffect(() => {
     let active = true;
     setLoadingSets(true);
     setSetTotals(getStoredSetTotals(language));
+    setSetCovers(getStoredSetCovers(language));
     setSelectedSet(null);
     setGlobalQuery('');
     setGlobalResults([]);
@@ -168,10 +170,10 @@ export default function App() {
       if (!active) return;
       setSets(loaded);
       setLoadingSets(false);
-      fetchAllSetTotals(loaded, language).then((totals) => {
-        if (active && Object.keys(totals).length > 0) {
-          setSetTotals(totals);
-        }
+      fetchAllSetMeta(loaded, language).then(({ totals, covers }) => {
+        if (!active) return;
+        if (Object.keys(totals).length > 0) setSetTotals(totals);
+        if (Object.keys(covers).length > 0) setSetCovers(covers);
       });
     });
 
@@ -379,7 +381,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `log-pose-tcg-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `biblioteca-ohara-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     showToast('Backup JSON descargado');
@@ -509,10 +511,12 @@ export default function App() {
             onClick={() => setSelectedSet(null)}
             className="flex items-center gap-2.5 text-left transition hover:opacity-90"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-full border border-amber-400/30 bg-amber-400/10 text-amber-300">
-              <Compass className="h-4 w-4" />
-            </div>
-            <span className="text-sm font-bold tracking-tight text-white">Log Pose</span>
+            <img
+              src="/icon-192.png"
+              alt="Biblioteca Ohara"
+              className="h-8 w-8 rounded-full border border-amber-400/35 object-cover shadow-sm"
+            />
+            <span className="text-sm font-bold tracking-tight text-white">Biblioteca Ohara</span>
           </button>
 
           <div className="flex items-center gap-1.5">
@@ -722,6 +726,7 @@ export default function App() {
               <WorldMap
                 sets={sets}
                 setTotals={setTotals}
+                setCovers={setCovers}
                 loadingSets={loadingSets}
                 language={language}
                 collection={collection}

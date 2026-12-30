@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Log Pose TCG</string>
-    <string name="title_activity_main">Log Pose TCG</string>
+    <string name="app_name">Biblioteca Ohara</string>
+    <string name="title_activity_main">Biblioteca Ohara</string>
     <string name="package_name">com.cris7ianback.logposetcg</string>
     <string name="custom_url_scheme">com.cris7ianback.logposetcg</string>
 </resources>

@@ -1,4 +1,4 @@
-name: Build & Release Log Pose TCG Android
+name: Build & Release Biblioteca Ohara Android
 
 on:
   push:
@@ -64,31 +64,31 @@ jobs:
 
       - name: Prepare artifacts
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk log-pose-tcg-android.apk
-          cp android/app/build/outputs/bundle/release/app-release.aab log-pose-tcg-play.aab
+          cp android/app/build/outputs/apk/release/app-release.apk biblioteca-ohara-android.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab biblioteca-ohara-play.aab
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: log-pose-tcg-android-apk
-          path: log-pose-tcg-android.apk
+          name: biblioteca-ohara-android-apk
+          path: biblioteca-ohara-android.apk
 
       - name: Upload AAB artifact
         uses: actions/upload-artifact@v4
         with:
-          name: log-pose-tcg-play-aab
-          path: log-pose-tcg-play.aab
+          name: biblioteca-ohara-play-aab
+          path: biblioteca-ohara-play.aab
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          name: Log Pose TCG ${{ github.ref_name }}
+          name: Biblioteca Ohara ${{ github.ref_name }}
           body: |
-            ## Log Pose TCG (${{ github.ref_name }})
+            ## Biblioteca Ohara (${{ github.ref_name }})
 
-            - **`log-pose-tcg-android.apk`**: listo para instalar directo en Android.
-            - **`log-pose-tcg-play.aab`**: paquete Android App Bundle para Google Play Console.
+            - **`biblioteca-ohara-android.apk`**: listo para instalar directo en Android.
+            - **`biblioteca-ohara-play.aab`**: paquete Android App Bundle para Google Play Console.
           files: |
-            log-pose-tcg-android.apk
-            log-pose-tcg-play.aab
+            biblioteca-ohara-android.apk
+            biblioteca-ohara-play.aab

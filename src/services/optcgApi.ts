@@ -19,6 +19,7 @@ const PUNK_CDN_ROOT = 'https://cdn.jsdelivr.net/gh/buhbbl/punk-records@main';
 const SETS_CACHE_PREFIX = 'punk_sets_v3_';
 const SET_CARDS_CACHE_PREFIX = 'punk_cards_v4_';
 const SET_TOTALS_PREFIX = 'punk_set_totals_v3_';
+const SET_COVERS_PREFIX = 'punk_set_covers_v1_';
 const CACHE_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
 
 function langFolder(language: CardLanguage): 'english' | 'japanese' {
@@ -108,6 +109,15 @@ function writeCache<T>(key: string, data: T): void {
 
 export function getStoredSetTotals(language: CardLanguage = 'EN'): Record<string, number> {
   return readCache<Record<string, number>>(`${SET_TOTALS_PREFIX}${language}`) ?? {};
+}
+
+export function getStoredSetCovers(language: CardLanguage = 'EN'): Record<string, string> {
+  return readCache<Record<string, string>>(`${SET_COVERS_PREFIX}${language}`) ?? {};
+}
+
+export function getFallbackSetCoverUrl(set: CardSet, language: CardLanguage = 'EN'): string {
+  const cardId = set.id === 'P' ? 'P-001' : `${set.id}-001`;
+  return toBandaiProxyUrl(undefined, cardId, language, 160);
 }
 
 export function saveSetTotal(setId: string, total: number, language: CardLanguage = 'EN'): void {
@@ -311,16 +321,24 @@ async function loadGlobalIndex(
 }
 
 /**
- * Fetches exact card/variant counts for every set in one request (cached 24h in ~1KB).
+ * Fetches exact card/variant counts AND representative cover artwork for every set in one request.
  */
-export async function fetchAllSetTotals(
+export async function fetchAllSetMeta(
   sets: CardSet[],
   language: CardLanguage = 'EN'
-): Promise<Record<string, number>> {
-  const cacheKey = `${SET_TOTALS_PREFIX}${language}`;
-  const cached = readCache<Record<string, number>>(cacheKey);
-  if (cached && Object.keys(cached).length >= sets.length) {
-    return cached;
+): Promise<{ totals: Record<string, number>; covers: Record<string, string> }> {
+  const totalsKey = `${SET_TOTALS_PREFIX}${language}`;
+  const coversKey = `${SET_COVERS_PREFIX}${language}`;
+  const cachedTotals = readCache<Record<string, number>>(totalsKey);
+  const cachedCovers = readCache<Record<string, string>>(coversKey);
+
+  if (
+    cachedTotals &&
+    cachedCovers &&
+    Object.keys(cachedTotals).length >= sets.length &&
+    Object.keys(cachedCovers).length >= sets.length
+  ) {
+    return { totals: cachedTotals, covers: cachedCovers };
   }
 
   try {
@@ -332,20 +350,41 @@ export async function fetchAllSetTotals(
     }
 
     const counted: Record<string, number> = {};
-    for (const card of Object.values(byId)) {
+    const covers: Record<string, string> = {};
+    const hasLeaderCover = new Set<string>();
+
+    for (const [fullId, card] of Object.entries(byId)) {
       if (!card.pack_id) continue;
       const setId = packIdToSetId.get(card.pack_id);
-      if (setId) {
-        counted[setId] = (counted[setId] ?? 0) + 1;
+      if (!setId) continue;
+
+      counted[setId] = (counted[setId] ?? 0) + 1;
+
+      // Prefer the first Leader card as the island's cover artwork; otherwise first card in pack
+      const isLeader = (card.category ?? '').toLowerCase() === 'leader';
+      const isBaseCard = !/_(p|r)\d+$/i.test(fullId);
+      if (!covers[setId] || (isLeader && isBaseCard && !hasLeaderCover.has(setId))) {
+        covers[setId] = toBandaiProxyUrl(card.img_url, fullId, language, 160);
+        if (isLeader && isBaseCard) hasLeaderCover.add(setId);
       }
     }
 
-    const merged = { ...(cached ?? {}), ...counted };
-    writeCache(cacheKey, merged);
-    return merged;
+    const mergedTotals = { ...(cachedTotals ?? {}), ...counted };
+    const mergedCovers = { ...(cachedCovers ?? {}), ...covers };
+    writeCache(totalsKey, mergedTotals);
+    writeCache(coversKey, mergedCovers);
+    return { totals: mergedTotals, covers: mergedCovers };
   } catch {
-    return cached ?? {};
+    return { totals: cachedTotals ?? {}, covers: cachedCovers ?? {} };
   }
+}
+
+export async function fetchAllSetTotals(
+  sets: CardSet[],
+  language: CardLanguage = 'EN'
+): Promise<Record<string, number>> {
+  const { totals } = await fetchAllSetMeta(sets, language);
+  return totals;
 }
 
 /**
