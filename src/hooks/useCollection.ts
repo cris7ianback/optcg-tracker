@@ -99,9 +99,12 @@ export function useCollection(): UseCollectionResult {
     };
   }, []);
 
-  // Fetch & merge cloud collection when signed in
+  const userId = user?.id ?? null;
+
+  // Fetch & merge ALL cloud collection rows when signed-in userId changes
+  // Uses pagination (.range) to bypass Supabase PostgREST's default 1,000-row cap!
   useEffect(() => {
-    if (!supabase || !user) {
+    if (!supabase || !userId) {
       setSyncStatus('local');
       setSyncMessage(null);
       return;
@@ -112,21 +115,34 @@ export function useCollection(): UseCollectionResult {
     setSyncMessage('Sincronizando con Supabase...');
 
     (async () => {
-      const { data, error } = await supabase
-        .from('user_collection')
-        .select('variant_id, quantity, language')
-        .eq('user_id', user.id);
+      const PAGE_SIZE = 1000;
+      const allRows: Array<{ variant_id: string; quantity: number; language: string }> = [];
+      let from = 0;
 
-      if (cancelled) return;
+      while (true) {
+        const { data, error } = await supabase
+          .from('user_collection')
+          .select('variant_id, quantity, language')
+          .eq('user_id', userId)
+          .order('variant_id', { ascending: true })
+          .range(from, from + PAGE_SIZE - 1);
 
-      if (error) {
-        setSyncStatus('error');
-        setSyncMessage(`Error de sync: ${error.message}`);
-        return;
+        if (cancelled) return;
+
+        if (error) {
+          setSyncStatus('error');
+          setSyncMessage(`Error de sync: ${error.message}`);
+          return;
+        }
+
+        const batch = data ?? [];
+        allRows.push(...batch);
+        if (batch.length < PAGE_SIZE) break;
+        from += PAGE_SIZE;
       }
 
       const cloudMap: CollectionMap = {};
-      for (const row of data ?? []) {
+      for (const row of allRows) {
         if (row.quantity > 0) {
           cloudMap[makeCollectionKey(row.variant_id, row.language as CardLanguage)] = row.quantity;
         }
@@ -140,24 +156,31 @@ export function useCollection(): UseCollectionResult {
         const rowsToUpsert = localEntries.map(([key, qty]) => {
           const [variantId, lang] = key.split('::');
           return {
-            user_id: user.id,
+            user_id: userId,
             variant_id: variantId,
             language: (lang as CardLanguage) || 'EN',
             quantity: qty,
           };
         });
-        const { error: pushError } = await supabase
-          .from('user_collection')
-          .upsert(rowsToUpsert, { onConflict: 'user_id,variant_id,language' });
+
+        for (let i = 0; i < rowsToUpsert.length; i += 500) {
+          const chunk = rowsToUpsert.slice(i, i + 500);
+          const { error: pushError } = await supabase
+            .from('user_collection')
+            .upsert(chunk, { onConflict: 'user_id,variant_id,language' });
+
+          if (pushError) {
+            if (!cancelled) {
+              setSyncStatus('error');
+              setSyncMessage(`No se pudo subir tu colección local: ${pushError.message}`);
+            }
+            return;
+          }
+        }
 
         if (!cancelled) {
-          if (pushError) {
-            setSyncStatus('error');
-            setSyncMessage(`No se pudo subir tu colección local: ${pushError.message}`);
-          } else {
-            setSyncStatus('synced');
-            setSyncMessage(null);
-          }
+          setSyncStatus('synced');
+          setSyncMessage(null);
         }
         return;
       }
@@ -171,7 +194,7 @@ export function useCollection(): UseCollectionResult {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [userId]);
 
   const getQuantity = useCallback(
     (variantId: string, language: CardLanguage): number => {
@@ -272,17 +295,22 @@ export function useCollection(): UseCollectionResult {
           language,
           quantity: 1,
         }));
-        const { error } = await supabase
-          .from('user_collection')
-          .upsert(rows, { onConflict: 'user_id,variant_id,language' });
 
-        if (error) {
-          setSyncStatus('error');
-          setSyncMessage(error.message);
-        } else {
-          setSyncStatus('synced');
-          setSyncMessage(null);
+        for (let i = 0; i < rows.length; i += 500) {
+          const chunk = rows.slice(i, i + 500);
+          const { error } = await supabase
+            .from('user_collection')
+            .upsert(chunk, { onConflict: 'user_id,variant_id,language' });
+
+          if (error) {
+            setSyncStatus('error');
+            setSyncMessage(error.message);
+            return toMark.length;
+          }
         }
+
+        setSyncStatus('synced');
+        setSyncMessage(null);
       }
 
       return toMark.length;
