@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body {
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.foil-shimmer {
+  background-image: linear-gradient(
+    125deg,
+    rgba(255, 255, 255, 0) 20%,
+    rgba(251, 191, 36, 0.22) 45%,
+    rgba(56, 189, 248, 0.22) 55%,
+    rgba(255, 255, 255, 0) 80%
+  );
+  background-size: 200% 200%;
+  animation: shimmer 5s ease-in-out infinite;
+}
+
+.manga-bg {
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+    linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.85));
+  background-size: 10px 10px, 100% 100%;
+}
+
+.map-grid-bg {
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(251, 191, 36, 0.05), transparent 55%),
+    linear-gradient(to right, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 64px 64px, 64px 64px;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    110deg,
+    rgba(15, 23, 42, 0.2) 8%,
+    rgba(51, 65, 85, 0.28) 18%,
+    rgba(15, 23, 42, 0.2) 33%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-wave 1.5s linear infinite;
+}
+
+@keyframes skeleton-wave {
+  to {
+    background-position-x: -200%;
+  }
+}

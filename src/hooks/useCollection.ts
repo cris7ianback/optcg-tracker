@@ -1,0 +1,344 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import type { CardLanguage, CollectionMap } from '../types/tcg';
+
+const STORAGE_KEY = 'optcg_tracker_collection_v1';
+const WISHLIST_STORAGE_KEY = 'optcg_tracker_wishlist_v1';
+
+export function makeCollectionKey(variantId: string, language: CardLanguage): string {
+  return `${variantId}::${language}`;
+}
+
+function loadLocalWishlist(): Record<string, true> {
+  try {
+    const raw = localStorage.getItem(WISHLIST_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === 'object') {
+      return parsed as Record<string, true>;
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return {};
+}
+
+function saveLocalWishlist(map: Record<string, true>): void {
+  try {
+    localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
+function loadLocalCollection(): CollectionMap {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === 'object') {
+      return parsed as CollectionMap;
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return {};
+}
+
+function saveLocalCollection(map: CollectionMap): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
+export interface UseCollectionResult {
+  collection: CollectionMap;
+  wishlist: Record<string, true>;
+  user: User | null;
+  syncStatus: 'local' | 'syncing' | 'synced' | 'error';
+  syncMessage: string | null;
+  getQuantity: (variantId: string, language: CardLanguage) => number;
+  setQuantity: (variantId: string, language: CardLanguage, nextQty: number) => Promise<void>;
+  adjustQuantity: (variantId: string, language: CardLanguage, delta: number) => Promise<void>;
+  isWishlisted: (variantId: string, language: CardLanguage) => boolean;
+  toggleWishlist: (variantId: string, language: CardLanguage) => void;
+  exportJson: () => string;
+  importJson: (jsonString: string) => { ok: boolean; count: number; error?: string };
+  signOut: () => Promise<void>;
+}
+
+export function useCollection(): UseCollectionResult {
+  const [collection, setCollection] = useState<CollectionMap>(() => loadLocalCollection());
+  const [wishlist, setWishlist] = useState<Record<string, true>>(() => loadLocalWishlist());
+  const [user, setUser] = useState<User | null>(null);
+  const [syncStatus, setSyncStatus] = useState<'local' | 'syncing' | 'synced' | 'error'>(
+    isSupabaseConfigured ? 'local' : 'local'
+  );
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
+
+  // Listen to Supabase Auth session
+  useEffect(() => {
+    if (!supabase) return;
+
+    supabase.auth.getSession().then(({ data }) => {
+      setUser(data.session?.user ?? null);
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  // Fetch & merge cloud collection when signed in
+  useEffect(() => {
+    if (!supabase || !user) {
+      setSyncStatus('local');
+      setSyncMessage(null);
+      return;
+    }
+
+    let cancelled = false;
+    setSyncStatus('syncing');
+    setSyncMessage('Sincronizando con Supabase...');
+
+    (async () => {
+      const { data, error } = await supabase
+        .from('user_collection')
+        .select('variant_id, quantity, language')
+        .eq('user_id', user.id);
+
+      if (cancelled) return;
+
+      if (error) {
+        setSyncStatus('error');
+        setSyncMessage(`Error de sync: ${error.message}`);
+        return;
+      }
+
+      const cloudMap: CollectionMap = {};
+      for (const row of data ?? []) {
+        if (row.quantity > 0) {
+          cloudMap[makeCollectionKey(row.variant_id, row.language as CardLanguage)] = row.quantity;
+        }
+      }
+
+      // If cloud is empty but local has items, push local items up on first login
+      const localMap = loadLocalCollection();
+      const localEntries = Object.entries(localMap).filter(([, qty]) => qty > 0);
+
+      if (Object.keys(cloudMap).length === 0 && localEntries.length > 0) {
+        const rowsToUpsert = localEntries.map(([key, qty]) => {
+          const [variantId, lang] = key.split('::');
+          return {
+            user_id: user.id,
+            variant_id: variantId,
+            language: (lang as CardLanguage) || 'EN',
+            quantity: qty,
+          };
+        });
+        const { error: pushError } = await supabase
+          .from('user_collection')
+          .upsert(rowsToUpsert, { onConflict: 'user_id,variant_id,language' });
+
+        if (!cancelled) {
+          if (pushError) {
+            setSyncStatus('error');
+            setSyncMessage(`No se pudo subir tu colección local: ${pushError.message}`);
+          } else {
+            setSyncStatus('synced');
+            setSyncMessage(null);
+          }
+        }
+        return;
+      }
+
+      setCollection(cloudMap);
+      saveLocalCollection(cloudMap);
+      setSyncStatus('synced');
+      setSyncMessage(null);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  const getQuantity = useCallback(
+    (variantId: string, language: CardLanguage): number => {
+      return collection[makeCollectionKey(variantId, language)] ?? 0;
+    },
+    [collection]
+  );
+
+  const setQuantity = useCallback(
+    async (variantId: string, language: CardLanguage, nextQty: number) => {
+      const clamped = Math.max(0, Math.min(99, Math.floor(nextQty)));
+      const key = makeCollectionKey(variantId, language);
+
+      setCollection((prev) => {
+        const next = { ...prev };
+        if (clamped === 0) {
+          delete next[key];
+        } else {
+          next[key] = clamped;
+        }
+        saveLocalCollection(next);
+        return next;
+      });
+
+      if (!supabase || !user) return;
+
+      setSyncStatus('syncing');
+      if (clamped === 0) {
+        const { error } = await supabase
+          .from('user_collection')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('variant_id', variantId)
+          .eq('language', language);
+
+        if (error) {
+          setSyncStatus('error');
+          setSyncMessage(error.message);
+        } else {
+          setSyncStatus('synced');
+          setSyncMessage(null);
+        }
+      } else {
+        const { error } = await supabase.from('user_collection').upsert(
+          {
+            user_id: user.id,
+            variant_id: variantId,
+            language,
+            quantity: clamped,
+          },
+          { onConflict: 'user_id,variant_id,language' }
+        );
+
+        if (error) {
+          setSyncStatus('error');
+          setSyncMessage(error.message);
+        } else {
+          setSyncStatus('synced');
+          setSyncMessage(null);
+        }
+      }
+    },
+    [user]
+  );
+
+  const adjustQuantity = useCallback(
+    async (variantId: string, language: CardLanguage, delta: number) => {
+      const current = collection[makeCollectionKey(variantId, language)] ?? 0;
+      await setQuantity(variantId, language, current + delta);
+    },
+    [collection, setQuantity]
+  );
+
+  const isWishlisted = useCallback(
+    (variantId: string, language: CardLanguage): boolean => {
+      return Boolean(wishlist[makeCollectionKey(variantId, language)]);
+    },
+    [wishlist]
+  );
+
+  const toggleWishlist = useCallback((variantId: string, language: CardLanguage) => {
+    const key = makeCollectionKey(variantId, language);
+    setWishlist((prev) => {
+      const next = { ...prev };
+      if (next[key]) {
+        delete next[key];
+      } else {
+        next[key] = true;
+      }
+      saveLocalWishlist(next);
+      return next;
+    });
+  }, []);
+
+  const exportJson = useCallback(() => {
+    return JSON.stringify(
+      {
+        app: 'Log Pose TCG',
+        exportedAt: new Date().toISOString(),
+        collection,
+        wishlist,
+      },
+      null,
+      2
+    );
+  }, [collection, wishlist]);
+
+  const importJson = useCallback((jsonString: string) => {
+    try {
+      const parsed = JSON.parse(jsonString) as {
+        collection?: CollectionMap;
+        wishlist?: Record<string, true>;
+      } | CollectionMap;
+      const incoming =
+        parsed && typeof parsed === 'object' && 'collection' in parsed && parsed.collection
+          ? parsed.collection
+          : (parsed as CollectionMap);
+
+      if (!incoming || typeof incoming !== 'object') {
+        return { ok: false, count: 0, error: 'Formato JSON inválido' };
+      }
+
+      const cleaned: CollectionMap = {};
+      for (const [k, v] of Object.entries(incoming)) {
+        if (typeof v === 'number' && v > 0) {
+          cleaned[k] = Math.min(99, Math.floor(v));
+        }
+      }
+
+      setCollection(cleaned);
+      saveLocalCollection(cleaned);
+
+      if (
+        parsed &&
+        typeof parsed === 'object' &&
+        'wishlist' in parsed &&
+        parsed.wishlist &&
+        typeof parsed.wishlist === 'object'
+      ) {
+        const nextWishlist = parsed.wishlist as Record<string, true>;
+        setWishlist(nextWishlist);
+        saveLocalWishlist(nextWishlist);
+      }
+
+      return { ok: true, count: Object.keys(cleaned).length };
+    } catch {
+      return { ok: false, count: 0, error: 'No se pudo leer el archivo JSON' };
+    }
+  }, []);
+
+  const signOut = useCallback(async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+  }, []);
+
+  return {
+    collection,
+    wishlist,
+    user,
+    syncStatus,
+    syncMessage,
+    getQuantity,
+    setQuantity,
+    adjustQuantity,
+    isWishlisted,
+    toggleWishlist,
+    exportJson,
+    importJson,
+    signOut,
+  };
+}
