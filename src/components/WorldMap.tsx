@@ -233,8 +233,8 @@ export function WorldMap({
                         </span>
                       )}
                       {/* Circular Island Node with Official Expansion Box/Pack Cover */}
-                      <div className="relative flex h-[70px] w-[70px] items-center justify-center rounded-full bg-[#0b1220] transition-transform duration-200 group-hover:scale-110">
-                        <div className="absolute inset-1.5 overflow-hidden rounded-full bg-slate-900/95">
+                      <div className="relative flex h-[74px] w-[74px] items-center justify-center rounded-full bg-[#0b1220] transition-transform duration-200 group-hover:scale-110">
+                        <div className="absolute inset-2 flex items-center justify-center overflow-hidden rounded-full bg-slate-900/95">
                           <img
                             src={coverUrl}
                             alt={set.name}
@@ -243,17 +243,16 @@ export function WorldMap({
                             referrerPolicy="no-referrer"
                             className={`h-full w-full transition duration-200 group-hover:scale-105 ${
                               officialCover
-                                ? 'object-contain p-1 opacity-95 group-hover:opacity-100'
-                                : 'object-cover object-top opacity-80 group-hover:opacity-100'
+                                ? 'object-contain p-1.5 opacity-95 group-hover:opacity-100'
+                                : 'object-cover object-top opacity-85 group-hover:opacity-100'
                             }`}
                             onError={(e) => {
                               e.currentTarget.style.display = 'none';
                             }}
                           />
-                          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-transparent to-transparent" />
                         </div>
 
-                        <svg className="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 68 68">
+                        <svg className="pointer-events-none absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 68 68">
                           <circle
                             cx="34"
                             cy="34"
@@ -282,15 +281,17 @@ export function WorldMap({
                           className="pointer-events-none absolute inset-0 rounded-full opacity-0 transition-opacity duration-200 group-hover:opacity-100"
                           style={{ boxShadow: `0 0 24px ${set.accentColor}44` }}
                         />
-
-                        <span className="relative mt-8 rounded-full bg-slate-950/85 px-1.5 py-px text-[10px] font-bold tracking-tight text-white backdrop-blur-xs">
-                          {set.code}
-                        </span>
                       </div>
 
-                      {/* Minimalist Island Label */}
+                      {/* Minimalist Island Label (code + name cleanly below cover) */}
                       <div className="mt-2 w-36 text-center">
-                        <p className="truncate text-xs font-medium text-slate-300 transition-colors group-hover:text-white">
+                        <span
+                          className="inline-block rounded-full bg-white/[0.06] px-2 py-px text-[10px] font-bold tracking-wide"
+                          style={{ color: set.accentColor }}
+                        >
+                          {set.code}
+                        </span>
+                        <p className="mt-0.5 truncate text-xs font-medium text-slate-300 transition-colors group-hover:text-white">
                           {set.name}
                         </p>
                         {ownedCount > 0 && (
@@ -306,25 +307,30 @@ export function WorldMap({
             </div>
 
             {/* Mobile Vertical Route Map */}
-            <div className="relative px-6 py-8 md:hidden">
-              <div className="absolute top-10 bottom-10 left-12 border-l border-dashed border-slate-700/70" />
-              <div className="space-y-4">
+            <div className="relative px-5 py-6 md:hidden">
+              <div className="absolute top-10 bottom-10 left-[43px] border-l border-dashed border-slate-700/70" />
+              <div className="space-y-3.5">
                 {points.map(({ set, ownedCount, cachedTotal }) => {
                   const officialCover = OFFICIAL_SET_COVERS[set.id];
                   const coverUrl =
                     officialCover ?? setCovers[set.id] ?? getFallbackSetCoverUrl(set, language);
+                  const pct =
+                    cachedTotal && cachedTotal > 0
+                      ? Math.min(100, Math.round((ownedCount / cachedTotal) * 100))
+                      : 0;
                   return (
                     <button
                       key={set.id}
                       type="button"
                       onClick={() => onSelectSet(set)}
                       onTouchStart={() => prefetchSetCards(set, language)}
-                      className="group relative flex w-full items-center gap-4 text-left"
+                      className="group relative flex w-full items-center gap-3.5 text-left"
                     >
+                      {/* Clean centered booster/deck cover thumbnail */}
                       <div
-                        className="relative z-10 flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-[#0b1220] transition group-hover:scale-105"
+                        className="relative z-10 h-16 w-12 shrink-0 overflow-hidden rounded-xl border bg-[#0b1220] shadow-md transition group-active:scale-95"
                         style={{
-                          borderColor: ownedCount > 0 ? set.accentColor : 'rgba(148,163,184,0.28)',
+                          borderColor: ownedCount > 0 ? set.accentColor : 'rgba(148,163,184,0.22)',
                         }}
                       >
                         <img
@@ -333,31 +339,49 @@ export function WorldMap({
                           loading="lazy"
                           decoding="async"
                           referrerPolicy="no-referrer"
-                          className={`h-full w-full ${
+                          className={`absolute inset-0 h-full w-full ${
                             officialCover
-                              ? 'object-contain p-1 opacity-95'
-                              : 'object-cover object-top opacity-85'
+                              ? 'object-contain p-1'
+                              : 'object-cover object-top'
                           }`}
                           onError={(e) => {
                             e.currentTarget.style.display = 'none';
                           }}
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-transparent to-transparent" />
-                        <span className="relative mt-6 rounded-full bg-slate-950/80 px-1 text-[9px] font-bold text-white">
-                          {set.code}
-                        </span>
                       </div>
+
                       <div className="min-w-0 flex-1 border-b border-slate-800/60 pb-3">
-                        <p className="truncate text-sm font-medium text-slate-200 group-hover:text-white">
-                          {set.name}
-                        </p>
-                        <p className="text-[11px] text-slate-500">
-                          {ownedCount > 0
-                            ? cachedTotal
-                              ? `${ownedCount} de ${cachedTotal} variantes`
-                              : `${ownedCount} variantes en colección`
-                            : 'Explorar isla →'}
-                        </p>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-bold tracking-wide"
+                            style={{ color: set.accentColor }}
+                          >
+                            {set.code}
+                          </span>
+                          <p className="truncate text-sm font-medium text-slate-200 group-hover:text-white">
+                            {set.name}
+                          </p>
+                        </div>
+                        <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                          <span>
+                            {ownedCount > 0
+                              ? cachedTotal
+                                ? `${ownedCount} de ${cachedTotal} variantes`
+                                : `${ownedCount} variantes`
+                              : 'Explorar isla →'}
+                          </span>
+                          {ownedCount > 0 && cachedTotal && (
+                            <span className="font-semibold text-amber-300/90">{pct}%</span>
+                          )}
+                        </div>
+                        {ownedCount > 0 && cachedTotal && (
+                          <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                            <div
+                              className="h-full rounded-full"
+                              style={{ width: `${pct}%`, backgroundColor: set.accentColor }}
+                            />
+                          </div>
+                        )}
                       </div>
                     </button>
                   );
