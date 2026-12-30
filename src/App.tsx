@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUp,
+  CheckCheck,
   ChevronLeft,
   ChevronRight,
   Cloud,
@@ -88,6 +89,7 @@ export default function App() {
     syncMessage,
     getQuantity,
     adjustQuantity,
+    bulkSetMinimumOne,
     isWishlisted,
     toggleWishlist,
     exportJson,
@@ -1043,6 +1045,31 @@ export default function App() {
                   >
                     <Zap className={`h-3.5 w-3.5 ${quickMode ? 'fill-current' : ''}`} />
                     Rápido
+                  </button>
+
+                  {/* Mark all visible missing cards as owned (qty=1) */}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const missingIds = filteredVariants
+                        .filter((item) => getQuantity(item.variantId, language) === 0)
+                        .map((item) => item.variantId);
+                      if (missingIds.length === 0) {
+                        showToast('Ya tenés marcadas todas estas cartas');
+                        return;
+                      }
+                      const ok = window.confirm(
+                        `¿Marcar las ${missingIds.length} cartas faltantes mostradas con 1 copia?`
+                      );
+                      if (!ok) return;
+                      const count = await bulkSetMinimumOne(missingIds, language);
+                      showToast(`¡Listo! ${count} cartas marcadas`);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                    title="Marcar todas las cartas faltantes mostradas con 1 copia"
+                  >
+                    <CheckCheck className="h-3.5 w-3.5" />
+                    Marcar todo
                   </button>
 
                   {/* Collapsible Filters */}

@@ -63,6 +63,7 @@ export interface UseCollectionResult {
   getQuantity: (variantId: string, language: CardLanguage) => number;
   setQuantity: (variantId: string, language: CardLanguage, nextQty: number) => Promise<void>;
   adjustQuantity: (variantId: string, language: CardLanguage, delta: number) => Promise<void>;
+  bulkSetMinimumOne: (variantIds: string[], language: CardLanguage) => Promise<number>;
   isWishlisted: (variantId: string, language: CardLanguage) => boolean;
   toggleWishlist: (variantId: string, language: CardLanguage) => void;
   exportJson: () => string;
@@ -244,6 +245,51 @@ export function useCollection(): UseCollectionResult {
     [collection, setQuantity]
   );
 
+  const bulkSetMinimumOne = useCallback(
+    async (variantIds: string[], language: CardLanguage): Promise<number> => {
+      const toMark = variantIds.filter(
+        (id) => (collection[makeCollectionKey(id, language)] ?? 0) === 0
+      );
+      if (toMark.length === 0) return 0;
+
+      setCollection((prev) => {
+        const next = { ...prev };
+        for (const id of toMark) {
+          const key = makeCollectionKey(id, language);
+          if ((next[key] ?? 0) === 0) {
+            next[key] = 1;
+          }
+        }
+        saveLocalCollection(next);
+        return next;
+      });
+
+      if (supabase && user) {
+        setSyncStatus('syncing');
+        const rows = toMark.map((variantId) => ({
+          user_id: user.id,
+          variant_id: variantId,
+          language,
+          quantity: 1,
+        }));
+        const { error } = await supabase
+          .from('user_collection')
+          .upsert(rows, { onConflict: 'user_id,variant_id,language' });
+
+        if (error) {
+          setSyncStatus('error');
+          setSyncMessage(error.message);
+        } else {
+          setSyncStatus('synced');
+          setSyncMessage(null);
+        }
+      }
+
+      return toMark.length;
+    },
+    [collection, user]
+  );
+
   const isWishlisted = useCallback(
     (variantId: string, language: CardLanguage): boolean => {
       return Boolean(wishlist[makeCollectionKey(variantId, language)]);
@@ -335,6 +381,7 @@ export function useCollection(): UseCollectionResult {
     getQuantity,
     setQuantity,
     adjustQuantity,
+    bulkSetMinimumOne,
     isWishlisted,
     toggleWishlist,
     exportJson,
