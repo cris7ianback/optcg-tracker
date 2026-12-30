@@ -130,6 +130,8 @@ export default function App() {
   } | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [confirmMarkIds, setConfirmMarkIds] = useState<string[] | null>(null);
+  const [markingAll, setMarkingAll] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(25);
   const [justUpdatedId, setJustUpdatedId] = useState<string | null>(null);
@@ -1050,7 +1052,7 @@ export default function App() {
                   {/* Mark all visible missing cards as owned (qty=1) */}
                   <button
                     type="button"
-                    onClick={async () => {
+                    onClick={() => {
                       const missingIds = filteredVariants
                         .filter((item) => getQuantity(item.variantId, language) === 0)
                         .map((item) => item.variantId);
@@ -1058,12 +1060,7 @@ export default function App() {
                         showToast('Ya tenés marcadas todas estas cartas');
                         return;
                       }
-                      const ok = window.confirm(
-                        `¿Marcar las ${missingIds.length} cartas faltantes mostradas con 1 copia?`
-                      );
-                      if (!ok) return;
-                      const count = await bulkSetMinimumOne(missingIds, language);
-                      showToast(`¡Listo! ${count} cartas marcadas`);
+                      setConfirmMarkIds(missingIds);
                     }}
                     className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
                     title="Marcar todas las cartas faltantes mostradas con 1 copia"
@@ -1292,6 +1289,64 @@ export default function App() {
         isWishlisted={isWishlisted}
         toggleWishlist={toggleWishlist}
       />
+
+      {/* Custom minimalist confirmation modal for "Marcar todo" */}
+      {confirmMarkIds && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          onClick={() => !markingAll && setConfirmMarkIds(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-3xl border border-[var(--border-soft)] bg-[var(--bg-surface)] p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+                <CheckCheck className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-black text-[var(--text-primary)]">
+                  Marcar {confirmMarkIds.length}{' '}
+                  {confirmMarkIds.length === 1 ? 'carta' : 'cartas'}
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
+                  Se agregará <strong>1 copia</strong> a cada carta faltante visible en{' '}
+                  <strong>{selectedSet?.code}</strong>. Tus cartas repetidas no se modifican.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={markingAll}
+                onClick={() => setConfirmMarkIds(null)}
+                className="rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-4 py-2 text-xs font-semibold text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={markingAll}
+                onClick={async () => {
+                  setMarkingAll(true);
+                  try {
+                    const count = await bulkSetMinimumOne(confirmMarkIds, language);
+                    setConfirmMarkIds(null);
+                    showToast(`¡Listo! ${count} cartas marcadas`);
+                  } finally {
+                    setMarkingAll(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold text-[var(--accent-fg)] shadow-xs transition hover:opacity-90 disabled:opacity-60"
+              >
+                {markingAll && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Confirmar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Floating Quick-Mode Bar */}
       {quickMode && selectedSet && (
