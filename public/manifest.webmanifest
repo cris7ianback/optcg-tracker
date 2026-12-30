@@ -4,8 +4,8 @@
   "description": "Llevá el control de tu colección de cartas TCG en Web y Android.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#060911",
-  "theme_color": "#060911",
+  "background_color": "#faf6ee",
+  "theme_color": "#15803d",
   "orientation": "portrait-primary",
   "icons": [
     {

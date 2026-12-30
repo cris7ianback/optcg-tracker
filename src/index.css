@@ -1,10 +1,65 @@
 @import "tailwindcss";
 
+:root {
+  /* Light Theme — Pergamino cálido & Verde Ohara */
+  --bg-app: #faf6ee;
+  --bg-header: rgba(250, 246, 238, 0.88);
+  --bg-surface: #ffffff;
+  --bg-subtle: #f2ebe0;
+  --bg-pill: #ede5d6;
+  --border-soft: #e4dac8;
+  --border-strong: #d3c5ad;
+  --text-primary: #1c1917;
+  --text-secondary: #44403c;
+  --text-muted: #78716c;
+  --accent: #15803d;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(21, 128, 61, 0.11);
+  --accent-warm: #d97706;
+  --accent-warm-soft: rgba(217, 119, 6, 0.12);
+  --map-bg: #f3ede0;
+  --map-grid: rgba(120, 113, 108, 0.09);
+  --map-glow: rgba(21, 128, 61, 0.06);
+  --map-route: rgba(120, 113, 108, 0.42);
+  --map-route-glow: rgba(21, 128, 61, 0.12);
+  --skeleton-a: rgba(228, 218, 200, 0.45);
+  --skeleton-b: rgba(255, 255, 255, 0.85);
+}
+
+html.dark {
+  /* Warm Dark Theme — Biblioteca nocturna (carbón cálido + esmeralda + ámbar) */
+  --bg-app: #121110;
+  --bg-header: rgba(18, 17, 16, 0.88);
+  --bg-surface: #1b1917;
+  --bg-subtle: #24211e;
+  --bg-pill: #2a2622;
+  --border-soft: #312c27;
+  --border-strong: #443d36;
+  --text-primary: #f5f0e6;
+  --text-secondary: #d6cfc2;
+  --text-muted: #968d81;
+  --accent: #22c55e;
+  --accent-fg: #0b140d;
+  --accent-soft: rgba(34, 197, 94, 0.14);
+  --accent-warm: #f59e0b;
+  --accent-warm-soft: rgba(245, 158, 11, 0.14);
+  --map-bg: #171513;
+  --map-grid: rgba(180, 168, 152, 0.055);
+  --map-glow: rgba(34, 197, 94, 0.06);
+  --map-route: rgba(180, 168, 152, 0.30);
+  --map-route-glow: rgba(245, 158, 11, 0.10);
+  --skeleton-a: rgba(36, 33, 30, 0.6);
+  --skeleton-b: rgba(68, 61, 54, 0.45);
+}
+
 @layer base {
   html,
   body {
     overscroll-behavior-y: none;
     -webkit-tap-highlight-color: transparent;
+    background-color: var(--bg-app);
+    color: var(--text-primary);
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
 }
 
@@ -21,7 +76,7 @@
     125deg,
     rgba(255, 255, 255, 0) 20%,
     rgba(251, 191, 36, 0.22) 45%,
-    rgba(56, 189, 248, 0.22) 55%,
+    rgba(34, 197, 94, 0.2) 55%,
     rgba(255, 255, 255, 0) 80%
   );
   background-size: 200% 200%;
@@ -31,15 +86,16 @@
 .manga-bg {
   background-image:
     radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px),
-    linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.85));
+    linear-gradient(135deg, rgba(28, 25, 23, 0.92), rgba(41, 37, 36, 0.85));
   background-size: 10px 10px, 100% 100%;
 }
 
 .map-grid-bg {
+  background-color: var(--map-bg);
   background-image:
-    radial-gradient(circle at 50% 0%, rgba(251, 191, 36, 0.05), transparent 55%),
-    linear-gradient(to right, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+    radial-gradient(circle at 50% 0%, var(--map-glow), transparent 55%),
+    linear-gradient(to right, var(--map-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--map-grid) 1px, transparent 1px);
   background-size: 100% 100%, 64px 64px, 64px 64px;
 }
 
@@ -58,9 +114,9 @@
 .skeleton-shimmer {
   background: linear-gradient(
     110deg,
-    rgba(15, 23, 42, 0.2) 8%,
-    rgba(51, 65, 85, 0.28) 18%,
-    rgba(15, 23, 42, 0.2) 33%
+    var(--skeleton-a) 8%,
+    var(--skeleton-b) 18%,
+    var(--skeleton-a) 33%
   );
   background-size: 200% 100%;
   animation: skeleton-wave 1.5s linear infinite;

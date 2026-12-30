@@ -100,27 +100,27 @@ export function CardVisual({ card, variant, owned, compact = false }: CardVisual
   return (
     <div
       className={[
-        'relative aspect-[5/7] w-full overflow-hidden rounded-xl border transition-all duration-200 select-none bg-slate-900',
+        'relative aspect-[5/7] w-full overflow-hidden rounded-xl border transition-all duration-200 select-none bg-[var(--bg-subtle)]',
         isManga
-          ? 'border-amber-300/80 shadow-[0_0_20px_rgba(251,191,36,0.22)]'
+          ? 'border-amber-400 shadow-[0_0_18px_rgba(245,158,11,0.22)]'
           : isSP
-          ? 'border-fuchsia-400/70 shadow-[0_0_16px_rgba(232,121,249,0.18)]'
+          ? 'border-fuchsia-400/75 shadow-[0_0_16px_rgba(232,121,249,0.18)]'
           : isFoil
-          ? 'border-amber-400/50'
-          : 'border-white/10',
-        !owned ? 'opacity-55 saturate-50 group-hover:opacity-95 group-hover:saturate-100' : '',
+          ? 'border-amber-400/60'
+          : 'border-[var(--border-soft)]',
+        !owned ? 'opacity-65 saturate-50 group-hover:opacity-95 group-hover:saturate-100' : '',
       ].join(' ')}
     >
       {/* Background artwork layer */}
       {imgSrc && !imgFailed ? (
         <>
           {!imgLoaded && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-900/95 p-3 text-center">
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-[var(--bg-subtle)] p-3 text-center">
               <div className="skeleton-shimmer absolute inset-0" />
-              <span className="relative text-[10px] font-semibold tracking-wider text-slate-500">
+              <span className="relative text-[10px] font-semibold tracking-wider text-[var(--text-muted)]">
                 {card.cardNumber}
               </span>
-              <span className="relative mt-1 line-clamp-2 text-[11px] font-medium text-slate-400">
+              <span className="relative mt-1 line-clamp-2 text-[11px] font-medium text-[var(--text-secondary)]">
                 {card.name}
               </span>
             </div>

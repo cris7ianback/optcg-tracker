@@ -9,10 +9,12 @@ import {
   Info,
   Loader2,
   Minus,
+  Moon,
   Plus,
   Search,
   SlidersHorizontal,
   Star,
+  Sun,
   Upload,
   X,
   Zap,
@@ -54,6 +56,18 @@ const VARIANT_TYPES: Array<VariantType | 'ALL'> = [
   'Jolly Roger Foil',
 ];
 
+type ThemeMode = 'light' | 'dark';
+
+function getInitialTheme(): ThemeMode {
+  try {
+    const saved = localStorage.getItem('ohara_theme');
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    // Ignore storage errors
+  }
+  return 'light';
+}
+
 export default function App() {
   const {
     collection,
@@ -69,6 +83,7 @@ export default function App() {
     signOut,
   } = useCollection();
 
+  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [language, setLanguage] = useState<CardLanguage>('EN');
   const [sets, setSets] = useState<CardSet[]>([]);
   const [setTotals, setSetTotals] = useState<Record<string, number>>(() => getStoredSetTotals('EN'));
@@ -115,6 +130,20 @@ export default function App() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
+  // Apply light/dark class on <html> and update mobile browser theme-color
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      localStorage.setItem('ohara_theme', theme);
+    } catch {
+      // Ignore storage errors
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', theme === 'dark' ? '#121110' : '#faf6ee');
+    }
+  }, [theme]);
+
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 2600);
@@ -131,7 +160,6 @@ export default function App() {
     [adjustQuantity]
   );
 
-  // Keyboard shortcut: "/" focuses search input; track scroll for back-to-top button
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
@@ -270,7 +298,7 @@ export default function App() {
     isWishlisted,
   ]);
 
-  // Global minimalist summary for the Map header
+  // Global summary for the Map header
   const globalStats = useMemo(() => {
     const suffix = `::${language}`;
     let unique = 0;
@@ -322,12 +350,10 @@ export default function App() {
     };
   }, [allVariantsInSet, setMode, language, getQuantity]);
 
-  // Reset progressive render window when set or filters change
   useEffect(() => {
     setVisibleCount(25);
   }, [selectedSet?.id, search, color, rarity, variantType, ownership, setMode]);
 
-  // Progressive infinite scroll: load +25 cards smoothly as the user scrolls
   useEffect(() => {
     const el = loadMoreRef.current;
     if (!el || visibleCount >= filteredVariants.length) return;
@@ -413,7 +439,7 @@ export default function App() {
         <div
           className={[
             'relative rounded-xl transition-all duration-200',
-            isFlashing ? 'ring-2 ring-amber-400/90 scale-[1.02]' : '',
+            isFlashing ? 'ring-2 ring-[var(--accent)] scale-[1.02]' : '',
           ].join(' ')}
         >
           <button
@@ -429,21 +455,21 @@ export default function App() {
           >
             <CardVisual card={card} variant={variant} owned={qty > 0} compact />
             {qty > 0 && (
-              <span className="absolute top-2 right-2 z-20 rounded-full bg-slate-950/90 px-2 py-0.5 text-[11px] font-bold text-amber-300 ring-1 ring-amber-400/40 backdrop-blur-xs">
+              <span className="absolute top-2 right-2 z-20 rounded-full bg-[var(--accent)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-fg)] shadow-md">
                 ×{qty}
               </span>
             )}
           </button>
 
-          {/* Discreet Wishlist star (accessible on touch without hover) */}
+          {/* Discreet Wishlist star */}
           <button
             type="button"
             onClick={() => toggleWishlist(variantId, language)}
             className={[
-              'absolute top-2 left-2 z-20 flex h-7 w-7 items-center justify-center rounded-full bg-slate-950/80 backdrop-blur-xs transition sm:h-6 sm:w-6',
+              'absolute top-2 left-2 z-20 flex h-7 w-7 items-center justify-center rounded-full bg-stone-950/75 backdrop-blur-xs transition sm:h-6 sm:w-6',
               wished
-                ? 'opacity-100 text-amber-300 ring-1 ring-amber-400/40'
-                : 'opacity-75 text-slate-300 hover:text-amber-300 sm:opacity-0 sm:group-hover:opacity-100',
+                ? 'opacity-100 text-amber-300 ring-1 ring-amber-400/50'
+                : 'opacity-80 text-stone-200 hover:text-amber-300 sm:opacity-0 sm:group-hover:opacity-100',
             ].join(' ')}
             aria-label={`Marcar ${card.name} como buscada`}
             title={wished ? 'Quitar de buscadas' : 'Agregar a buscadas'}
@@ -451,12 +477,12 @@ export default function App() {
             <Star className={`h-3.5 w-3.5 sm:h-3 sm:w-3 ${wished ? 'fill-amber-300' : ''}`} />
           </button>
 
-          {/* Quick-mode info button to still inspect card details */}
+          {/* Quick-mode info button */}
           {quickMode && selectedSet && (
             <button
               type="button"
               onClick={() => setSelectedDetail({ card, variantId })}
-              className="absolute right-2 bottom-2 z-20 flex h-7 w-7 items-center justify-center rounded-full bg-slate-950/85 text-slate-300 ring-1 ring-white/15 backdrop-blur-xs transition hover:text-white sm:h-6 sm:w-6"
+              className="absolute right-2 bottom-2 z-20 flex h-7 w-7 items-center justify-center rounded-full bg-stone-950/80 text-stone-200 ring-1 ring-white/20 backdrop-blur-xs transition hover:text-white sm:h-6 sm:w-6"
               aria-label={`Ver detalle de ${card.name}`}
               title="Ver detalle"
             >
@@ -467,10 +493,13 @@ export default function App() {
 
         <div className="mt-2 flex items-center justify-between gap-2 px-0.5">
           <div className="min-w-0">
-            <p className="truncate text-xs font-medium text-slate-200" title={card.name}>
+            <p
+              className="truncate text-xs font-semibold text-[var(--text-primary)]"
+              title={card.name}
+            >
               {card.name}
             </p>
-            <p className="truncate text-[10px] text-slate-500">
+            <p className="truncate text-[10px] text-[var(--text-muted)]">
               {showSetTag ? `${card.setId} · ` : ''}
               {card.cardNumber}
               {variant.isAltArt ? ` · ${variant.variantType}` : ''}
@@ -482,7 +511,7 @@ export default function App() {
               type="button"
               onClick={() => handleAdjustWithFeedback(variantId, language, -1)}
               disabled={qty === 0}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-slate-300 transition hover:bg-white/10 disabled:opacity-25 sm:h-6 sm:w-6"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] disabled:opacity-30 sm:h-6 sm:w-6"
               aria-label={`Restar copia de ${card.name}`}
             >
               <Minus className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
@@ -490,7 +519,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleAdjustWithFeedback(variantId, language, 1)}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-950 transition hover:bg-white sm:h-6 sm:w-6"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)] shadow-xs transition hover:opacity-90 sm:h-6 sm:w-6"
               aria-label={`Sumar copia de ${card.name}`}
             >
               <Plus className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
@@ -502,26 +531,39 @@ export default function App() {
   };
 
   return (
-    <div className="pb-safe min-h-screen bg-[#060911] pb-24 text-slate-100">
-      {/* Minimalist Top Bar (safe-area aware for Android notch/status bar) */}
-      <header className="pt-safe sticky top-0 z-30 border-b border-white/[0.06] bg-[#060911]/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+    <div className="pb-safe min-h-screen bg-[var(--bg-app)] pb-24 text-[var(--text-primary)]">
+      {/* Minimalist Top Bar */}
+      <header className="pt-safe sticky top-0 z-30 border-b border-[var(--border-soft)] bg-[var(--bg-header)] backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3">
           <button
             type="button"
             onClick={() => setSelectedSet(null)}
-            className="flex items-center gap-2.5 text-left transition hover:opacity-90"
+            className="flex items-center gap-2.5 text-left transition hover:opacity-85"
           >
             <img
               src="/icon-192.png"
               alt="Biblioteca Ohara"
-              className="h-8 w-8 rounded-full border border-amber-400/35 object-cover shadow-sm"
+              className="h-8 w-8 rounded-xl border border-[var(--border-soft)] object-cover shadow-xs"
             />
-            <span className="text-sm font-bold tracking-tight text-white">Biblioteca Ohara</span>
+            <span className="text-sm font-bold tracking-tight text-[var(--text-primary)]">
+              Biblioteca Ohara
+            </span>
           </button>
 
           <div className="flex items-center gap-1.5">
-            {/* Language switcher (real EN / JP Bandai catalogs) */}
-            <div className="flex rounded-full border border-white/10 bg-white/[0.03] p-0.5 text-[11px] font-semibold">
+            {/* Light / Dark Theme Toggle */}
+            <button
+              type="button"
+              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+              title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+              aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            >
+              {theme === 'dark' ? <Sun className="h-3.5 w-3.5 text-amber-400" /> : <Moon className="h-3.5 w-3.5" />}
+            </button>
+
+            {/* Language switcher */}
+            <div className="flex rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-0.5 text-[11px] font-semibold">
               {(['EN', 'JP'] as const).map((lang) => (
                 <button
                   key={lang}
@@ -529,8 +571,8 @@ export default function App() {
                   onClick={() => setLanguage(lang)}
                   className={`rounded-full px-2.5 py-1 transition ${
                     language === lang
-                      ? 'bg-slate-100 text-slate-950'
-                      : 'text-slate-400 hover:text-white'
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {lang}
@@ -538,11 +580,11 @@ export default function App() {
               ))}
             </div>
 
-            {/* Minimal icon buttons for Backup / Import (visible on mobile & desktop) */}
+            {/* Backup / Import */}
             <button
               type="button"
               onClick={handleExport}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-slate-400 transition hover:text-white"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
               title="Exportar backup JSON"
               aria-label="Exportar backup JSON"
             >
@@ -551,7 +593,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-slate-400 transition hover:text-white"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
               title="Importar backup JSON"
               aria-label="Importar backup JSON"
             >
@@ -570,12 +612,12 @@ export default function App() {
               type="button"
               onClick={() => setAuthOpen(true)}
               className={[
-                'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition',
+                'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition sm:px-3',
                 syncStatus === 'synced'
-                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15'
+                  ? 'border-emerald-600/30 bg-[var(--accent-soft)] text-[var(--accent)]'
                   : syncStatus === 'error'
-                  ? 'border-red-500/30 bg-red-500/10 text-red-300'
-                  : 'border-white/10 bg-white/[0.03] text-slate-300 hover:border-amber-400/40',
+                  ? 'border-red-500/40 bg-red-500/10 text-red-500'
+                  : 'border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]',
               ].join(' ')}
             >
               {syncStatus === 'syncing' ? (
@@ -583,7 +625,7 @@ export default function App() {
               ) : syncStatus === 'synced' ? (
                 <Cloud className="h-3 w-3" />
               ) : (
-                <CloudOff className="h-3 w-3 text-amber-400" />
+                <CloudOff className="h-3 w-3 text-[var(--accent-warm)]" />
               )}
               <span className="hidden sm:inline">{user ? 'Sincronizado' : 'Nube'}</span>
             </button>
@@ -591,9 +633,9 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pt-7">
+      <main className="mx-auto max-w-6xl px-4 pt-6">
         {syncMessage && (
-          <div className="mb-5 rounded-2xl border border-amber-400/20 bg-amber-400/5 px-4 py-2 text-xs text-amber-200/90">
+          <div className="mb-5 rounded-2xl border border-[var(--accent-warm)]/30 bg-[var(--accent-warm-soft)] px-4 py-2 text-xs font-medium text-[var(--text-primary)]">
             {syncMessage}
           </div>
         )}
@@ -604,39 +646,45 @@ export default function App() {
             <div className="space-y-4">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl font-bold tracking-tight text-white">
+                  <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
                     Mapa de Expansiones
                   </h1>
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">
                     Elegí una isla o buscá cualquier carta en todo el catálogo ({language}).
                   </p>
                 </div>
 
                 {/* Minimalist Global Summary: Tengo vs Faltan vs Total */}
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-white/[0.07] bg-white/[0.02] px-4 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs shadow-xs">
                   <div>
-                    <p className="text-[10px] tracking-wider text-slate-500 uppercase">Tengo</p>
-                    <p className="font-bold text-amber-300">
+                    <p className="text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                      Tengo
+                    </p>
+                    <p className="font-bold text-[var(--accent)]">
                       {globalStats.unique.toLocaleString()}
-                      <span className="ml-1 font-normal text-slate-500">
+                      <span className="ml-1 font-normal text-[var(--text-muted)]">
                         ({globalStats.copies.toLocaleString()} copias)
                       </span>
                     </p>
                   </div>
-                  <div className="h-6 w-px bg-white/[0.07]" />
+                  <div className="h-6 w-px bg-[var(--border-soft)]" />
                   <div>
-                    <p className="text-[10px] tracking-wider text-slate-500 uppercase">Faltan</p>
-                    <p className="font-bold text-slate-200">
+                    <p className="text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                      Faltan
+                    </p>
+                    <p className="font-bold text-[var(--text-secondary)]">
                       {globalStats.total > 0 ? globalStats.missing.toLocaleString() : '—'}
                     </p>
                   </div>
-                  <div className="h-6 w-px bg-white/[0.07]" />
+                  <div className="h-6 w-px bg-[var(--border-soft)]" />
                   <div>
-                    <p className="text-[10px] tracking-wider text-slate-500 uppercase">Total</p>
-                    <p className="font-bold text-white">
+                    <p className="text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                      Total
+                    </p>
+                    <p className="font-bold text-[var(--text-primary)]">
                       {globalStats.total > 0 ? globalStats.total.toLocaleString() : '—'}
                       {globalStats.total > 0 && (
-                        <span className="ml-1.5 font-medium text-slate-400">
+                        <span className="ml-1.5 font-medium text-[var(--text-muted)]">
                           {globalStats.pct}%
                         </span>
                       )}
@@ -646,9 +694,9 @@ export default function App() {
               </div>
 
               {globalStats.total > 0 && (
-                <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-400 transition-all duration-500"
+                    className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-amber-500 transition-all duration-500"
                     style={{ width: `${globalStats.pct}%` }}
                   />
                 </div>
@@ -657,20 +705,20 @@ export default function App() {
               {/* Global Search Bar + Quick Resume Last Island */}
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
                 <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                  <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
                   <input
                     ref={searchInputRef}
                     type="text"
                     value={globalQuery}
                     onChange={(e) => setGlobalQuery(e.target.value)}
                     placeholder='Buscador global (atajo "/"): personaje, código (OP05-119) o tripulación...'
-                    className="w-full rounded-full border border-white/10 bg-white/[0.03] py-2.5 pr-10 pl-11 text-xs text-white placeholder:text-slate-500 outline-none transition focus:border-white/25 focus:bg-white/[0.05]"
+                    className="w-full rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] py-2.5 pr-10 pl-11 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none shadow-xs transition focus:border-[var(--accent)]"
                   />
                   {globalQuery && (
                     <button
                       type="button"
                       onClick={() => setGlobalQuery('')}
-                      className="absolute top-1/2 right-3.5 -translate-y-1/2 text-slate-400 hover:text-white"
+                      className="absolute top-1/2 right-3.5 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                       aria-label="Limpiar búsqueda global"
                     >
                       <X className="h-4 w-4" />
@@ -682,9 +730,9 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => handleSelectSet(lastVisitedSet)}
-                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2.5 text-xs font-medium text-slate-300 transition hover:border-amber-400/40 hover:bg-white/[0.06] hover:text-white"
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-semibold text-[var(--text-secondary)] shadow-xs transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
                   >
-                    <History className="h-3.5 w-3.5 text-amber-300" />
+                    <History className="h-3.5 w-3.5 text-[var(--accent)]" />
                     <span>Continuar {lastVisitedSet.code}</span>
                   </button>
                 )}
@@ -693,7 +741,7 @@ export default function App() {
 
             {globalQuery.trim().length >= 2 ? (
               <section className="space-y-4">
-                <div className="flex items-center justify-between text-xs text-slate-400">
+                <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
                   <span>
                     {searchingGlobal
                       ? 'Buscando en todo el catálogo...'
@@ -702,7 +750,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setGlobalQuery('')}
-                    className="text-slate-300 underline-offset-2 hover:text-white hover:underline"
+                    className="font-medium text-[var(--accent)] underline-offset-2 hover:underline"
                   >
                     Volver al mapa
                   </button>
@@ -710,10 +758,10 @@ export default function App() {
 
                 {searchingGlobal ? (
                   <div className="flex justify-center py-16">
-                    <Loader2 className="h-6 w-6 animate-spin text-amber-400" />
+                    <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" />
                   </div>
                 ) : globalResults.length === 0 ? (
-                  <div className="rounded-3xl border border-dashed border-white/10 py-14 text-center text-xs text-slate-400">
+                  <div className="rounded-3xl border border-dashed border-[var(--border-strong)] py-14 text-center text-xs text-[var(--text-muted)]">
                     No se encontraron cartas con ese término.
                   </div>
                 ) : (
@@ -744,7 +792,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setSelectedSet(null)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] shadow-xs transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
                     Mapa
@@ -758,7 +806,7 @@ export default function App() {
                       >
                         {selectedSet.code}
                       </span>
-                      <h1 className="text-lg font-bold tracking-tight text-white sm:text-xl">
+                      <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-xl">
                         {selectedSet.name}
                       </h1>
                     </div>
@@ -766,38 +814,38 @@ export default function App() {
                 </div>
 
                 {!loadingCards && (
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
                     <span>
                       Base{' '}
-                      <strong className="font-semibold text-white">
+                      <strong className="font-semibold text-[var(--text-primary)]">
                         {setProgress.baseOwned}/{setProgress.baseTotal}
                       </strong>
                     </span>
                     {setProgress.altTotal > 0 && (
                       <>
-                        <span className="text-slate-700">·</span>
+                        <span className="opacity-40">·</span>
                         <span>
                           Alt Arts{' '}
-                          <strong className="font-semibold text-amber-300">
+                          <strong className="font-semibold text-[var(--accent-warm)]">
                             {setProgress.altOwned}/{setProgress.altTotal}
                           </strong>
                         </span>
                       </>
                     )}
-                    <span className="text-slate-700">·</span>
+                    <span className="opacity-40">·</span>
                     <span>
                       Faltan{' '}
-                      <strong className="font-semibold text-slate-200">
+                      <strong className="font-semibold text-[var(--text-secondary)]">
                         {setProgress.missing}
                       </strong>
-                      <span className="ml-1.5 text-slate-500">({setProgress.pct}%)</span>
+                      <span className="ml-1.5">({setProgress.pct}%)</span>
                     </span>
                   </div>
                 )}
               </div>
 
-              {/* Ultra-thin progress bar */}
-              <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
+              {/* Progress bar */}
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
                 <div
                   className="h-full rounded-full transition-all duration-300"
                   style={{
@@ -808,24 +856,24 @@ export default function App() {
               </div>
             </div>
 
-            {/* Minimalist Search, Ownership, Master/Base & Quick Mode */}
+            {/* Search, Ownership, Master/Base & Quick Mode */}
             <div className="space-y-3">
               <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
                 <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                  <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
                   <input
                     ref={searchInputRef}
                     type="text"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder='Buscar carta o código (atajo "/")...'
-                    className="w-full rounded-full border border-white/10 bg-white/[0.03] py-2 pr-4 pl-10 text-xs text-white placeholder:text-slate-500 outline-none transition focus:border-white/25 focus:bg-white/[0.05]"
+                    className="w-full rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] py-2 pr-4 pl-10 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none shadow-xs transition focus:border-[var(--accent)]"
                   />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
                   {/* Master vs Base Set toggle */}
-                  <div className="flex rounded-full border border-white/10 bg-white/[0.03] p-0.5 text-xs font-medium">
+                  <div className="flex rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
                     {(
                       [
                         ['master', 'Master'],
@@ -838,8 +886,8 @@ export default function App() {
                         onClick={() => setSetMode(m)}
                         className={`rounded-full px-3 py-1 transition ${
                           setMode === m
-                            ? 'bg-slate-100 text-slate-950 font-semibold'
-                            : 'text-slate-400 hover:text-white'
+                            ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                         }`}
                       >
                         {label}
@@ -860,14 +908,14 @@ export default function App() {
                       );
                     }}
                     className={[
-                      'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition',
+                      'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition',
                       quickMode
-                        ? 'border-amber-400/60 bg-amber-400/15 text-amber-300'
-                        : 'border-white/10 bg-white/[0.03] text-slate-300 hover:text-white',
+                        ? 'border-[var(--accent-warm)] bg-[var(--accent-warm-soft)] text-[var(--accent-warm)]'
+                        : 'border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]',
                     ].join(' ')}
                     title="Tocá la foto de una carta para sumar +1 al instante"
                   >
-                    <Zap className={`h-3.5 w-3.5 ${quickMode ? 'fill-amber-300' : ''}`} />
+                    <Zap className={`h-3.5 w-3.5 ${quickMode ? 'fill-current' : ''}`} />
                     Rápido
                   </button>
 
@@ -876,16 +924,16 @@ export default function App() {
                     type="button"
                     onClick={() => setShowFilters((v) => !v)}
                     className={[
-                      'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition',
+                      'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition',
                       showFilters || activeFilterCount > 0
-                        ? 'border-amber-400/40 bg-amber-400/10 text-amber-200'
-                        : 'border-white/10 bg-white/[0.03] text-slate-300 hover:text-white',
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                        : 'border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]',
                     ].join(' ')}
                   >
                     <SlidersHorizontal className="h-3.5 w-3.5" />
                     Filtros
                     {activeFilterCount > 0 && (
-                      <span className="rounded-full bg-amber-400 px-1.5 text-[10px] font-bold text-slate-950">
+                      <span className="rounded-full bg-[var(--accent)] px-1.5 text-[10px] font-bold text-[var(--accent-fg)]">
                         {activeFilterCount}
                       </span>
                     )}
@@ -911,25 +959,25 @@ export default function App() {
                     className={[
                       'rounded-full border px-3 py-1 text-xs font-medium transition',
                       ownership === val
-                        ? 'border-slate-100 bg-slate-100 text-slate-950 font-semibold'
-                        : 'border-white/[0.08] bg-white/[0.02] text-slate-400 hover:text-slate-200',
+                        ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)] font-semibold'
+                        : 'border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)]',
                     ].join(' ')}
                   >
                     {label}
                   </button>
                 ))}
 
-                <span className="ml-auto text-[11px] text-slate-500">
+                <span className="ml-auto text-[11px] text-[var(--text-muted)]">
                   {filteredVariants.length} mostradas
                 </span>
               </div>
 
               {showFilters && (
-                <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-3">
+                <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-surface)] p-3 shadow-xs">
                   <select
                     value={color}
                     onChange={(e) => setColor(e.target.value as CardColor | 'ALL')}
-                    className="rounded-full border border-white/10 bg-[#0b101d] px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-amber-400/50"
+                    className="rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
                   >
                     {COLORS.map((c) => (
                       <option key={c} value={c}>
@@ -941,7 +989,7 @@ export default function App() {
                   <select
                     value={rarity}
                     onChange={(e) => setRarity(e.target.value as Rarity | 'ALL')}
-                    className="rounded-full border border-white/10 bg-[#0b101d] px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-amber-400/50"
+                    className="rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
                   >
                     {RARITIES.map((r) => (
                       <option key={r} value={r}>
@@ -953,7 +1001,7 @@ export default function App() {
                   <select
                     value={variantType}
                     onChange={(e) => setVariantType(e.target.value as VariantType | 'ALL')}
-                    className="rounded-full border border-white/10 bg-[#0b101d] px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-amber-400/50"
+                    className="rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
                   >
                     {VARIANT_TYPES.map((vt) => (
                       <option key={vt} value={vt}>
@@ -970,7 +1018,7 @@ export default function App() {
                         setRarity('ALL');
                         setVariantType('ALL');
                       }}
-                      className="ml-auto text-xs text-slate-400 underline-offset-2 hover:text-white hover:underline"
+                      className="ml-auto text-xs font-medium text-[var(--accent)] underline-offset-2 hover:underline"
                     >
                       Limpiar
                     </button>
@@ -984,15 +1032,15 @@ export default function App() {
               <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                 {Array.from({ length: 10 }).map((_, idx) => (
                   <div key={idx} className="space-y-2">
-                    <div className="skeleton-shimmer aspect-[5/7] w-full rounded-xl border border-white/[0.06] bg-slate-900/80" />
-                    <div className="h-3 w-2/3 rounded bg-slate-800/70" />
-                    <div className="h-2.5 w-1/3 rounded bg-slate-900" />
+                    <div className="skeleton-shimmer aspect-[5/7] w-full rounded-xl border border-[var(--border-soft)]" />
+                    <div className="h-3 w-2/3 rounded bg-[var(--bg-subtle)]" />
+                    <div className="h-2.5 w-1/3 rounded bg-[var(--bg-subtle)]" />
                   </div>
                 ))}
               </section>
             ) : filteredVariants.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-white/10 py-16 text-center">
-                <p className="text-sm font-medium text-slate-300">
+              <div className="rounded-3xl border border-dashed border-[var(--border-strong)] py-16 text-center">
+                <p className="text-sm font-medium text-[var(--text-secondary)]">
                   No se encontraron cartas con esos filtros
                 </p>
                 <button
@@ -1005,7 +1053,7 @@ export default function App() {
                     setOwnership('all');
                     setSetMode('master');
                   }}
-                  className="mt-3 rounded-full bg-slate-100 px-4 py-1.5 text-xs font-semibold text-slate-950 hover:bg-white"
+                  className="mt-3 rounded-full bg-[var(--accent)] px-4 py-1.5 text-xs font-semibold text-[var(--accent-fg)] hover:opacity-90"
                 >
                   Mostrar todas
                 </button>
@@ -1018,7 +1066,7 @@ export default function App() {
                 {visibleCount < filteredVariants.length && (
                   <div
                     ref={loadMoreRef}
-                    className="flex items-center justify-center py-8 text-xs text-slate-500"
+                    className="flex items-center justify-center py-8 text-xs text-[var(--text-muted)]"
                   >
                     Cargando más cartas ({visibleCount} de {filteredVariants.length})...
                   </div>
@@ -1051,13 +1099,13 @@ export default function App() {
 
       {/* Floating Quick-Mode Bar */}
       {quickMode && selectedSet && (
-        <div className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full border border-amber-400/40 bg-slate-950/95 px-4 py-2 text-xs text-amber-200 shadow-2xl backdrop-blur-md">
-          <Zap className="h-3.5 w-3.5 fill-amber-300 text-amber-300" />
+        <div className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full border border-[var(--accent-warm)]/40 bg-[var(--bg-surface)] px-4 py-2 text-xs font-medium text-[var(--text-primary)] shadow-xl backdrop-blur-md">
+          <Zap className="h-3.5 w-3.5 fill-current text-[var(--accent-warm)]" />
           <span className="whitespace-nowrap">Modo rápido · Tocá una carta para +1</span>
           <button
             type="button"
             onClick={() => setQuickMode(false)}
-            className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-white/20"
+            className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-primary)] hover:opacity-80"
           >
             Salir
           </button>
@@ -1069,7 +1117,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="fixed right-4 bottom-5 z-40 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-slate-900/90 text-slate-200 shadow-xl backdrop-blur-md transition hover:bg-slate-800 hover:text-white"
+          className="fixed right-4 bottom-5 z-40 flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-secondary)] shadow-lg backdrop-blur-md transition hover:text-[var(--text-primary)]"
           aria-label="Volver arriba"
           title="Volver arriba"
         >
@@ -1078,7 +1126,7 @@ export default function App() {
       )}
 
       {toast && (
-        <div className="fixed right-4 bottom-16 z-50 rounded-full border border-white/10 bg-slate-900/95 px-4 py-2 text-xs font-medium text-slate-100 shadow-2xl backdrop-blur-md">
+        <div className="fixed right-4 bottom-16 z-50 rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] shadow-xl backdrop-blur-md">
           {toast}
         </div>
       )}

@@ -127,7 +127,7 @@ export function WorldMap({
     <section className="space-y-5">
       {/* Minimalist Sea Selector */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-full border border-slate-800/90 bg-slate-900/60 p-1">
+        <div className="inline-flex rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-1">
           {TABS.map((tab) => {
             const active = activeSea === tab.id;
             return (
@@ -138,8 +138,8 @@ export function WorldMap({
                 className={[
                   'rounded-full px-4 py-1.5 text-xs font-semibold transition-all',
                   active
-                    ? 'bg-slate-100 text-slate-950 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200',
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]',
                 ].join(' ')}
               >
                 {tab.label}
@@ -148,15 +148,15 @@ export function WorldMap({
           })}
         </div>
 
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-[var(--text-muted)]">
           {TABS.find((t) => t.id === activeSea)?.subtitle} · {visibleSets.length} islas
         </p>
       </div>
 
       {/* Minimalist Nautical Map Canvas */}
-      <div className="map-grid-bg relative overflow-hidden rounded-3xl border border-slate-800/80 bg-[#070b14]">
+      <div className="map-grid-bg relative overflow-hidden rounded-3xl border border-[var(--border-soft)]">
         {/* Subtle compass watermark */}
-        <div className="pointer-events-none absolute top-5 right-6 flex items-center gap-2 text-slate-700/60">
+        <div className="pointer-events-none absolute top-5 right-6 flex items-center gap-2 text-[var(--text-muted)] opacity-45">
           <Compass className="h-5 w-5" />
           <span className="text-[10px] font-semibold tracking-[0.25em] uppercase">
             Grand Line
@@ -164,8 +164,8 @@ export function WorldMap({
         </div>
 
         {loadingSets ? (
-          <div className="flex h-80 flex-col items-center justify-center gap-3 text-slate-400">
-            <Loader2 className="h-6 w-6 animate-spin text-amber-400" />
+          <div className="flex h-80 flex-col items-center justify-center gap-3 text-[var(--text-muted)]">
+            <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" />
             <p className="text-xs tracking-wide">Trazando ruta de expansiones...</p>
           </div>
         ) : (
@@ -183,15 +183,15 @@ export function WorldMap({
                   <path
                     d={pathD}
                     fill="none"
-                    stroke="rgba(251, 191, 36, 0.08)"
+                    stroke="var(--map-route-glow)"
                     strokeWidth="6"
                     strokeLinecap="round"
                   />
-                  {/* Minimalist dashed Log Pose path */}
+                  {/* Minimalist dashed route path */}
                   <path
                     d={pathD}
                     fill="none"
-                    stroke="rgba(148, 163, 184, 0.28)"
+                    stroke="var(--map-route)"
                     strokeWidth="1.75"
                     strokeDasharray="5 7"
                     strokeLinecap="round"
@@ -228,13 +228,13 @@ export function WorldMap({
                     >
                       {/* Hover % pill */}
                       {cachedTotal && cachedTotal > 0 && (
-                        <span className="pointer-events-none absolute -top-6 rounded-full border border-white/10 bg-slate-950/90 px-2 py-0.5 text-[10px] font-semibold text-slate-200 opacity-0 shadow-lg backdrop-blur-xs transition-all duration-150 group-hover:-translate-y-0.5 group-hover:opacity-100">
+                        <span className="pointer-events-none absolute -top-6 rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-primary)] opacity-0 shadow-md transition-all duration-150 group-hover:-translate-y-0.5 group-hover:opacity-100">
                           {pct}%
                         </span>
                       )}
                       {/* Circular Island Node with Official Expansion Box/Pack Cover */}
-                      <div className="relative flex h-[74px] w-[74px] items-center justify-center rounded-full bg-[#0b1220] transition-transform duration-200 group-hover:scale-110">
-                        <div className="absolute inset-2 flex items-center justify-center overflow-hidden rounded-full bg-slate-900/95">
+                      <div className="relative flex h-[74px] w-[74px] items-center justify-center rounded-full bg-[var(--bg-surface)] shadow-sm transition-transform duration-200 group-hover:scale-110">
+                        <div className="absolute inset-2 flex items-center justify-center overflow-hidden rounded-full bg-[var(--bg-subtle)]">
                           <img
                             src={coverUrl}
                             alt={set.name}
@@ -244,7 +244,7 @@ export function WorldMap({
                             className={`h-full w-full transition duration-200 group-hover:scale-105 ${
                               officialCover
                                 ? 'object-contain p-1.5 opacity-95 group-hover:opacity-100'
-                                : 'object-cover object-top opacity-85 group-hover:opacity-100'
+                                : 'object-cover object-top opacity-90 group-hover:opacity-100'
                             }`}
                             onError={(e) => {
                               e.currentTarget.style.display = 'none';
@@ -258,8 +258,8 @@ export function WorldMap({
                             cy="34"
                             r={radius}
                             fill="none"
-                            stroke="rgba(148, 163, 184, 0.22)"
-                            strokeWidth="2"
+                            stroke="var(--border-soft)"
+                            strokeWidth="2.2"
                           />
                           {pct > 0 && (
                             <circle
@@ -268,7 +268,7 @@ export function WorldMap({
                               r={radius}
                               fill="none"
                               stroke={set.accentColor}
-                              strokeWidth="2.5"
+                              strokeWidth="2.8"
                               strokeDasharray={circumference}
                               strokeDashoffset={dashOffset}
                               strokeLinecap="round"
@@ -283,19 +283,19 @@ export function WorldMap({
                         />
                       </div>
 
-                      {/* Minimalist Island Label (code + name cleanly below cover) */}
+                      {/* Minimalist Island Label */}
                       <div className="mt-2 w-36 text-center">
                         <span
-                          className="inline-block rounded-full bg-white/[0.06] px-2 py-px text-[10px] font-bold tracking-wide"
+                          className="inline-block rounded-full bg-[var(--bg-surface)] px-2 py-px text-[10px] font-bold tracking-wide shadow-2xs ring-1 ring-[var(--border-soft)]"
                           style={{ color: set.accentColor }}
                         >
                           {set.code}
                         </span>
-                        <p className="mt-0.5 truncate text-xs font-medium text-slate-300 transition-colors group-hover:text-white">
+                        <p className="mt-0.5 truncate text-xs font-semibold text-[var(--text-secondary)] transition-colors group-hover:text-[var(--text-primary)]">
                           {set.name}
                         </p>
                         {ownedCount > 0 && (
-                          <p className="mt-0.5 text-[10px] font-semibold text-amber-300/90">
+                          <p className="mt-0.5 text-[10px] font-semibold text-[var(--accent)]">
                             {cachedTotal ? `${ownedCount}/${cachedTotal}` : `${ownedCount} cartas`}
                           </p>
                         )}
@@ -308,7 +308,7 @@ export function WorldMap({
 
             {/* Mobile Vertical Route Map */}
             <div className="relative px-5 py-6 md:hidden">
-              <div className="absolute top-10 bottom-10 left-[43px] border-l border-dashed border-slate-700/70" />
+              <div className="absolute top-10 bottom-10 left-[43px] border-l border-dashed border-[var(--border-strong)]" />
               <div className="space-y-3.5">
                 {points.map(({ set, ownedCount, cachedTotal }) => {
                   const officialCover = OFFICIAL_SET_COVERS[set.id];
@@ -328,9 +328,9 @@ export function WorldMap({
                     >
                       {/* Clean centered booster/deck cover thumbnail */}
                       <div
-                        className="relative z-10 h-16 w-12 shrink-0 overflow-hidden rounded-xl border bg-[#0b1220] shadow-md transition group-active:scale-95"
+                        className="relative z-10 h-16 w-12 shrink-0 overflow-hidden rounded-xl border bg-[var(--bg-surface)] shadow-sm transition group-active:scale-95"
                         style={{
-                          borderColor: ownedCount > 0 ? set.accentColor : 'rgba(148,163,184,0.22)',
+                          borderColor: ownedCount > 0 ? set.accentColor : 'var(--border-soft)',
                         }}
                       >
                         <img
@@ -350,19 +350,19 @@ export function WorldMap({
                         />
                       </div>
 
-                      <div className="min-w-0 flex-1 border-b border-slate-800/60 pb-3">
+                      <div className="min-w-0 flex-1 border-b border-[var(--border-soft)] pb-3">
                         <div className="flex items-center gap-2">
                           <span
-                            className="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-bold tracking-wide"
+                            className="shrink-0 rounded-md bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-bold tracking-wide ring-1 ring-[var(--border-soft)]"
                             style={{ color: set.accentColor }}
                           >
                             {set.code}
                           </span>
-                          <p className="truncate text-sm font-medium text-slate-200 group-hover:text-white">
+                          <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
                             {set.name}
                           </p>
                         </div>
-                        <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                        <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
                           <span>
                             {ownedCount > 0
                               ? cachedTotal
@@ -371,11 +371,11 @@ export function WorldMap({
                               : 'Explorar isla →'}
                           </span>
                           {ownedCount > 0 && cachedTotal && (
-                            <span className="font-semibold text-amber-300/90">{pct}%</span>
+                            <span className="font-semibold text-[var(--accent)]">{pct}%</span>
                           )}
                         </div>
                         {ownedCount > 0 && cachedTotal && (
-                          <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
                             <div
                               className="h-full rounded-full"
                               style={{ width: `${pct}%`, backgroundColor: set.accentColor }}

@@ -62,60 +62,44 @@ export function AuthModal({ open, user, onClose, onSignOut }: AuthModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-2xl"
+        className="w-full max-w-md rounded-3xl border border-[var(--border-soft)] bg-[var(--bg-surface)] p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             {isSupabaseConfigured ? (
-              <Cloud className="h-5 w-5 text-emerald-400" />
+              <Cloud className="h-5 w-5 text-[var(--accent)]" />
             ) : (
-              <CloudOff className="h-5 w-5 text-amber-400" />
+              <CloudOff className="h-5 w-5 text-[var(--accent-warm)]" />
             )}
-            <h3 className="text-lg font-black text-white">Sincronización en la nube</h3>
+            <h3 className="text-lg font-black text-[var(--text-primary)]">Sincronización en la nube</h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="rounded-xl p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {!isSupabaseConfigured ? (
-          <div className="mt-4 space-y-3 text-sm text-slate-300">
-            <p className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-3.5 text-amber-200">
-              Estás usando <strong>Modo Local</strong> (todo se guarda en este dispositivo). Para
-              sincronizar gratis entre Android y Web con Supabase:
+          <div className="mt-4 space-y-3 text-sm text-[var(--text-secondary)]">
+            <p className="rounded-2xl border border-[var(--accent-warm)]/30 bg-[var(--accent-warm-soft)] p-3.5 text-[var(--text-primary)]">
+              Estás usando <strong>Modo Local</strong> (todo se guarda en este dispositivo).
             </p>
-            <ol className="list-decimal space-y-1.5 pl-5 text-xs text-slate-300">
-              <li>
-                Creá un proyecto gratis en <strong>supabase.com</strong>.
-              </li>
-              <li>
-                Ejecutá <code className="rounded bg-slate-800 px-1 py-0.5">supabase/schema.sql</code>{' '}
-                en el SQL Editor.
-              </li>
-              <li>
-                Copiá <code className="rounded bg-slate-800 px-1 py-0.5">.env.example</code> a{' '}
-                <code className="rounded bg-slate-800 px-1 py-0.5">.env</code> con tu{' '}
-                <code className="rounded bg-slate-800 px-1 py-0.5">VITE_SUPABASE_URL</code> y{' '}
-                <code className="rounded bg-slate-800 px-1 py-0.5">VITE_SUPABASE_ANON_KEY</code>.
-              </li>
-            </ol>
           </div>
         ) : user ? (
           <div className="mt-5 space-y-4">
-            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4">
-              <p className="text-xs font-semibold text-emerald-300 uppercase">Conectado como</p>
-              <p className="mt-1 text-sm font-bold text-white">{user.email}</p>
-              <p className="mt-1 text-xs text-slate-300">
-                Tu colección se sincroniza automáticamente con Supabase en Web y Android.
+            <div className="rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent-soft)] p-4">
+              <p className="text-xs font-semibold text-[var(--accent)] uppercase">Conectado como</p>
+              <p className="mt-1 text-sm font-bold text-[var(--text-primary)]">{user.email}</p>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                Tu colección se sincroniza automáticamente con la nube en Web y Android.
               </p>
             </div>
             <button
@@ -124,7 +108,7 @@ export function AuthModal({ open, user, onClose, onSignOut }: AuthModalProps) {
                 await onSignOut();
                 onClose();
               }}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm font-bold text-red-300 hover:bg-red-500/20"
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-sm font-bold text-red-500 hover:bg-red-500/15"
             >
               <LogOut className="h-4 w-4" />
               Cerrar sesión
@@ -132,12 +116,14 @@ export function AuthModal({ open, user, onClose, onSignOut }: AuthModalProps) {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
-            <div className="grid grid-cols-2 rounded-xl bg-slate-950 p-1">
+            <div className="grid grid-cols-2 rounded-xl bg-[var(--bg-subtle)] p-1">
               <button
                 type="button"
                 onClick={() => setMode('login')}
                 className={`rounded-lg py-1.5 text-xs font-bold transition ${
-                  mode === 'login' ? 'bg-amber-400 text-slate-950' : 'text-slate-400 hover:text-white'
+                  mode === 'login'
+                    ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-xs'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 Iniciar sesión
@@ -147,8 +133,8 @@ export function AuthModal({ open, user, onClose, onSignOut }: AuthModalProps) {
                 onClick={() => setMode('register')}
                 className={`rounded-lg py-1.5 text-xs font-bold transition ${
                   mode === 'register'
-                    ? 'bg-amber-400 text-slate-950'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-xs'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 Crear cuenta
@@ -156,19 +142,19 @@ export function AuthModal({ open, user, onClose, onSignOut }: AuthModalProps) {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-400">Email</label>
+              <label className="mb-1 block text-xs font-semibold text-[var(--text-muted)]">Email</label>
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="pirata@grandline.com"
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-amber-400"
+                placeholder="coleccionista@ohara.com"
+                className="w-full rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-400">Contraseña</label>
+              <label className="mb-1 block text-xs font-semibold text-[var(--text-muted)]">Contraseña</label>
               <div className="relative">
                 <input
                   type={showPassword ? 'text' : 'password'}
@@ -177,12 +163,12 @@ export function AuthModal({ open, user, onClose, onSignOut }: AuthModalProps) {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Mínimo 6 caracteres"
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 py-2 pr-10 pl-3 text-sm text-white outline-none focus:border-amber-400"
+                  className="w-full rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] py-2 pr-10 pl-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-lg p-1 text-slate-400 transition hover:text-white"
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-lg p-1 text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
                   aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
                   title={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
                 >
@@ -195,8 +181,8 @@ export function AuthModal({ open, user, onClose, onSignOut }: AuthModalProps) {
               <p
                 className={`rounded-xl px-3 py-2 text-xs font-medium ${
                   feedback.type === 'error'
-                    ? 'bg-red-500/15 text-red-300'
-                    : 'bg-emerald-500/15 text-emerald-300'
+                    ? 'bg-red-500/15 text-red-500'
+                    : 'bg-[var(--accent-soft)] text-[var(--accent)]'
                 }`}
               >
                 {feedback.text}
@@ -206,7 +192,7 @@ export function AuthModal({ open, user, onClose, onSignOut }: AuthModalProps) {
             <button
               type="submit"
               disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-black text-slate-950 transition hover:bg-amber-300 disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-black text-[var(--accent-fg)] transition hover:opacity-90 disabled:opacity-60"
             >
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               {mode === 'login' ? 'Entrar y sincronizar' : 'Crear cuenta gratis'}
