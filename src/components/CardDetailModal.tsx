@@ -1,12 +1,19 @@
 import { useEffect, useState } from 'react';
-import { Minus, Plus, Sparkles, Star, X } from 'lucide-react';
+import { ExternalLink, Minus, Plus, Sparkles, Star, X } from 'lucide-react';
 import { SET_MAP } from '../data/catalog';
+import {
+  formatUsd,
+  getTcgPlayerSearchUrl,
+  lookupVariantPrice,
+  type PriceMap,
+} from '../services/priceService';
 import type { CardItem, CardLanguage, CardSet } from '../types/tcg';
 import { CardVisual, getColorStyle } from './CardVisual';
 
 interface CardDetailModalProps {
   card: CardItem | null;
   set?: CardSet | null;
+  prices?: PriceMap;
   initialVariantId?: string;
   language: CardLanguage;
   onClose: () => void;
@@ -19,6 +26,7 @@ interface CardDetailModalProps {
 export function CardDetailModal({
   card,
   set: passedSet,
+  prices = {},
   initialVariantId,
   language,
   onClose,
@@ -145,6 +153,17 @@ export function CardDetailModal({
               </p>
               <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{card.effect}</p>
             </div>
+
+            {/* Direct TCGPlayer link */}
+            <a
+              href={getTcgPlayerSearchUrl(card.name, card.cardNumber)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-warm)] transition hover:border-[var(--accent-warm)]"
+            >
+              Ver precio en TCGPlayer
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
           </div>
         </div>
 
@@ -158,6 +177,11 @@ export function CardDetailModal({
             {card.variants.map((variant) => {
               const qty = getQuantity(variant.id, language);
               const isSelected = variant.id === featuredVariant.id;
+              const marketPrice =
+                lookupVariantPrice(prices, variant.id) ??
+                (typeof variant.marketPrice === 'number' && variant.marketPrice > 0
+                  ? variant.marketPrice
+                  : null);
               return (
                 <div
                   key={variant.id}
@@ -193,9 +217,12 @@ export function CardDetailModal({
                       </div>
                       <p className="truncate text-[11px] text-[var(--text-muted)]">
                         ID: {variant.id}
-                        {typeof variant.marketPrice === 'number' && variant.marketPrice > 0
-                          ? ` · ~$${variant.marketPrice.toFixed(2)} USD`
-                          : ''}
+                        {marketPrice !== null ? (
+                          <span className="ml-1 font-semibold text-[var(--accent-warm)]">
+                            · {formatUsd(marketPrice)} USD
+                            {qty > 1 ? ` (×${qty} = ${formatUsd(marketPrice * qty)})` : ''}
+                          </span>
+                        ) : null}
                       </p>
                     </div>
                   </div>

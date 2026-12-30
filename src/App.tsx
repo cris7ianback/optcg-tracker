@@ -35,6 +35,13 @@ import {
   getStoredSetTotals,
   searchGlobalCards,
 } from './services/optcgApi';
+import {
+  fetchMarketPrices,
+  formatUsd,
+  getStoredPrices,
+  lookupVariantPrice,
+  type PriceMap,
+} from './services/priceService';
 import type {
   CardColor,
   CardItem,
@@ -90,6 +97,7 @@ export default function App() {
   const [sets, setSets] = useState<CardSet[]>([]);
   const [setTotals, setSetTotals] = useState<Record<string, number>>(() => getStoredSetTotals('EN'));
   const [setCovers, setSetCovers] = useState<Record<string, string>>(() => getStoredSetCovers('EN'));
+  const [prices, setPrices] = useState<PriceMap>(() => getStoredPrices());
   const [loadingSets, setLoadingSets] = useState(true);
 
   // Global search from Map view
@@ -186,6 +194,19 @@ export default function App() {
       window.removeEventListener('scroll', onScroll);
     };
   }, [selectedDetail, authOpen]);
+
+  // Fetch TCGPlayer market prices in background once on startup (cached 12h)
+  useEffect(() => {
+    let active = true;
+    fetchMarketPrices().then((loaded) => {
+      if (active && Object.keys(loaded).length > 0) {
+        setPrices(loaded);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Load full list of sets for selected language (EN or JP), then hydrate exact totals & covers
   useEffect(() => {
@@ -301,32 +322,44 @@ export default function App() {
     isWishlisted,
   ]);
 
-  // Global summary for the Map header
+  // Global summary for the Map header (including estimated TCGPlayer portfolio value)
   const globalStats = useMemo(() => {
     const suffix = `::${language}`;
     let unique = 0;
     let copies = 0;
+    let totalValueUsd = 0;
     for (const [key, qty] of Object.entries(collection)) {
       if (qty > 0 && key.endsWith(suffix)) {
         unique += 1;
         copies += qty;
+        const variantId = key.slice(0, -suffix.length);
+        const unitPrice = lookupVariantPrice(prices, variantId);
+        if (unitPrice !== null) {
+          totalValueUsd += unitPrice * qty;
+        }
       }
     }
     const total = sets.reduce((acc, s) => acc + (setTotals[s.id] ?? 0), 0);
     const missing = total > 0 ? Math.max(0, total - unique) : 0;
     const pct = total > 0 ? Math.min(100, Math.round((unique / total) * 1000) / 10) : 0;
-    return { unique, copies, total, missing, pct };
-  }, [collection, language, sets, setTotals]);
+    return { unique, copies, total, missing, pct, totalValueUsd };
+  }, [collection, language, sets, setTotals, prices]);
 
-  // Current set progress: Base Set vs Alt Arts vs Master Set
+  // Current set progress: Base Set vs Alt Arts vs Master Set + set value
   const setProgress = useMemo(() => {
     let baseTotal = 0;
     let baseOwned = 0;
     let altTotal = 0;
     let altOwned = 0;
+    let setValueUsd = 0;
 
     for (const item of allVariantsInSet) {
-      const has = getQuantity(item.variantId, language) > 0;
+      const qty = getQuantity(item.variantId, language);
+      const has = qty > 0;
+      if (has) {
+        const unitPrice = lookupVariantPrice(prices, item.variantId);
+        if (unitPrice !== null) setValueUsd += unitPrice * qty;
+      }
       if (item.variant.isAltArt) {
         altTotal += 1;
         if (has) altOwned += 1;
@@ -350,8 +383,9 @@ export default function App() {
       baseTotal,
       altOwned,
       altTotal,
+      setValueUsd,
     };
-  }, [allVariantsInSet, setMode, language, getQuantity]);
+  }, [allVariantsInSet, setMode, language, getQuantity, prices]);
 
   useEffect(() => {
     setVisibleCount(25);
@@ -436,6 +470,7 @@ export default function App() {
     const qty = getQuantity(variantId, language);
     const wished = isWishlisted(variantId, language);
     const isFlashing = justUpdatedId === variantId;
+    const unitPrice = lookupVariantPrice(prices, variantId);
 
     return (
       <article key={variantId} className="group flex flex-col">
@@ -506,6 +541,11 @@ export default function App() {
               {showSetTag ? `${card.setId} · ` : ''}
               {card.cardNumber}
               {variant.isAltArt ? ` · ${variant.variantType}` : ''}
+              {unitPrice !== null ? (
+                <span className="ml-1 font-semibold text-[var(--accent-warm)]">
+                  · {formatUsd(unitPrice)}
+                </span>
+              ) : null}
             </p>
           </div>
 
@@ -705,6 +745,17 @@ export default function App() {
                       )}
                     </p>
                   </div>
+                  <div className="h-6 w-px bg-[var(--border-soft)]" />
+                  <div>
+                    <p className="text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                      Valor TCGPlayer
+                    </p>
+                    <p className="font-bold text-[var(--accent-warm)]">
+                      {globalStats.totalValueUsd > 0
+                        ? `${formatUsd(globalStats.totalValueUsd)} USD`
+                        : '$0.00'}
+                    </p>
+                  </div>
                 </div>
               </div>
 
@@ -855,6 +906,17 @@ export default function App() {
                       </strong>
                       <span className="ml-1.5">({setProgress.pct}%)</span>
                     </span>
+                    {setProgress.setValueUsd > 0 && (
+                      <>
+                        <span className="opacity-40">·</span>
+                        <span>
+                          Valor{' '}
+                          <strong className="font-semibold text-[var(--accent-warm)]">
+                            {formatUsd(setProgress.setValueUsd)}
+                          </strong>
+                        </span>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
@@ -1096,6 +1158,7 @@ export default function App() {
       <CardDetailModal
         card={selectedDetail?.card ?? null}
         set={selectedSet}
+        prices={prices}
         initialVariantId={selectedDetail?.variantId}
         language={language}
         onClose={() => setSelectedDetail(null)}
