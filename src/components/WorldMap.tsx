@@ -74,8 +74,8 @@ export function WorldMap({
   const { points, pathD, mapHeight } = useMemo(() => {
     const cols = 4;
     const xPositions = [130, 375, 625, 870];
-    const rowSpacing = 158;
-    const topPadding = 86;
+    const rowSpacing = 164;
+    const topPadding = 112;
 
     const pts: MapPoint[] = visibleSets.map((set, idx) => {
       const row = Math.floor(idx / cols);
