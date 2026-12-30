@@ -11,6 +11,7 @@ import {
   Minus,
   Moon,
   Plus,
+  ScanLine,
   Search,
   SlidersHorizontal,
   Star,
@@ -22,6 +23,7 @@ import {
 import { useCollection } from './hooks/useCollection';
 import { AuthModal } from './components/AuthModal';
 import { CardDetailModal } from './components/CardDetailModal';
+import { CardScannerModal } from './components/CardScannerModal';
 import { CardVisual } from './components/CardVisual';
 import { WorldMap } from './components/WorldMap';
 import {
@@ -114,6 +116,7 @@ export default function App() {
     variantId: string;
   } | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(25);
   const [justUpdatedId, setJustUpdatedId] = useState<string | null>(null);
@@ -551,6 +554,18 @@ export default function App() {
           </button>
 
           <div className="flex items-center gap-1.5">
+            {/* Card Scanner button */}
+            <button
+              type="button"
+              onClick={() => setScannerOpen(true)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-semibold text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              title="Escanear carta con cámara"
+              aria-label="Escanear carta con cámara"
+            >
+              <ScanLine className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Escanear</span>
+            </button>
+
             {/* Light / Dark Theme Toggle */}
             <button
               type="button"
@@ -1095,6 +1110,17 @@ export default function App() {
         user={user}
         onClose={() => setAuthOpen(false)}
         onSignOut={signOut}
+      />
+
+      <CardScannerModal
+        open={scannerOpen}
+        language={language}
+        sets={sets}
+        onClose={() => setScannerOpen(false)}
+        getQuantity={getQuantity}
+        adjustQuantity={adjustQuantity}
+        isWishlisted={isWishlisted}
+        toggleWishlist={toggleWishlist}
       />
 
       {/* Floating Quick-Mode Bar */}

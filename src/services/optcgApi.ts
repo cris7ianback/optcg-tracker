@@ -465,6 +465,86 @@ export async function searchGlobalCards(
   }
 }
 
+/**
+ * Exact lookup of all variants for a scanned card code (e.g. "OP05-119", "ST01-001", "P-001").
+ */
+export async function findCardVariantsByCode(
+  rawCode: string,
+  language: CardLanguage,
+  sets: CardSet[]
+): Promise<FlattenedVariant[]> {
+  const normalized = rawCode.trim().toUpperCase().replace(/\s+/g, '');
+  if (normalized.length < 4) return [];
+
+  try {
+    const byId = await loadGlobalIndex(language);
+    const packIdToSetId = new Map<string, string>();
+    for (const s of sets) {
+      if (s.packId) packIdToSetId.set(s.packId, s.id);
+    }
+
+    const matches: FlattenedVariant[] = [];
+
+    for (const [fullId, raw] of Object.entries(byId)) {
+      const baseId = fullId.replace(/_(p|r)\d+$/i, '').toUpperCase();
+      if (baseId !== normalized) continue;
+
+      const cardType = parseCardType(raw.category);
+      const rarity = parseRarity(raw.rarity);
+      const { variantType, label, isAltArt } = detectVariant(fullId, rarity, cardType);
+      const setId =
+        (raw.pack_id && packIdToSetId.get(raw.pack_id)) ||
+        baseId.split('-')[0]?.toUpperCase() ||
+        'P';
+
+      const variant: CardVariant = {
+        id: fullId,
+        variantType,
+        label,
+        isAltArt,
+        imageUrl: toBandaiProxyUrl(raw.img_url, fullId, language, 280),
+      };
+
+      const card: CardItem = {
+        id: baseId,
+        setId,
+        cardNumber: baseId,
+        name: raw.name || baseId,
+        cardType,
+        colors: parseColors(raw.colors),
+        rarity,
+        cost: cardType === 'Leader' ? undefined : raw.cost ?? undefined,
+        life: cardType === 'Leader' ? raw.cost ?? undefined : undefined,
+        power: raw.power ?? undefined,
+        counter: raw.counter ?? undefined,
+        attribute: raw.attributes?.[0],
+        traits: Array.isArray(raw.types) ? raw.types : [],
+        effect: 'Escaneada desde cámara.',
+        variants: [variant],
+      };
+
+      matches.push({ variantId: fullId, card, variant });
+    }
+
+    const variantOrder: Record<VariantType, number> = {
+      Normal: 0,
+      'Jolly Roger Foil': 1,
+      Parallel: 2,
+      'Alt Leader': 2,
+      SP: 3,
+      Manga: 4,
+    };
+    matches.sort((a, b) => {
+      const diff = variantOrder[a.variant.variantType] - variantOrder[b.variant.variantType];
+      return diff !== 0 ? diff : a.variantId.localeCompare(b.variantId, undefined, { numeric: true });
+    });
+
+    return matches;
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchSetCards(
   set: CardSet,
   language: CardLanguage = 'EN'
