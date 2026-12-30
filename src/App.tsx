@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUp,
+  ChevronLeft,
+  ChevronRight,
   Cloud,
   CloudOff,
   Download,
@@ -33,6 +35,7 @@ import {
   flattenCards,
   getStoredSetCovers,
   getStoredSetTotals,
+  prefetchSetCards,
   searchGlobalCards,
 } from './services/optcgApi';
 import {
@@ -416,6 +419,23 @@ export default function App() {
     () => (lastSetId ? sets.find((s) => s.id === lastSetId) ?? null : null),
     [lastSetId, sets]
   );
+
+  // Previous / Next expansion in the same sea category so users can jump straight to the next set
+  const { prevSet, nextSet } = useMemo(() => {
+    if (!selectedSet) return { prevSet: null, nextSet: null };
+    const getSeaGroup = (s: CardSet) => {
+      if (s.series === 'Booster') return 'booster';
+      if (s.series === 'Starter Deck') return 'starter';
+      return 'special';
+    };
+    const group = getSeaGroup(selectedSet);
+    const siblings = sets.filter((s) => getSeaGroup(s) === group);
+    const idx = siblings.findIndex((s) => s.id === selectedSet.id);
+    return {
+      prevSet: idx > 0 ? siblings[idx - 1] : null,
+      nextSet: idx >= 0 && idx < siblings.length - 1 ? siblings[idx + 1] : null,
+    };
+  }, [selectedSet, sets]);
 
   const activeFilterCount =
     (color !== 'ALL' ? 1 : 0) + (rarity !== 'ALL' ? 1 : 0) + (variantType !== 'ALL' ? 1 : 0);
@@ -854,7 +874,7 @@ export default function App() {
             {/* Minimalist Island Header */}
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setSelectedSet(null)}
@@ -864,7 +884,36 @@ export default function App() {
                     Mapa
                   </button>
 
-                  <div>
+                  {/* Direct Prev / Next expansion switcher */}
+                  {(prevSet || nextSet) && (
+                    <div className="inline-flex items-center rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] p-0.5 text-xs shadow-xs">
+                      <button
+                        type="button"
+                        disabled={!prevSet}
+                        onClick={() => prevSet && handleSelectSet(prevSet)}
+                        onMouseEnter={() => prevSet && prefetchSetCards(prevSet, language)}
+                        className="inline-flex items-center gap-0.5 rounded-full px-2 py-1 font-semibold text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:opacity-30"
+                        title={prevSet ? `Ir a ${prevSet.code} · ${prevSet.name}` : 'Primera edición'}
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">{prevSet?.code ?? ''}</span>
+                      </button>
+                      <div className="h-3.5 w-px bg-[var(--border-soft)]" />
+                      <button
+                        type="button"
+                        disabled={!nextSet}
+                        onClick={() => nextSet && handleSelectSet(nextSet)}
+                        onMouseEnter={() => nextSet && prefetchSetCards(nextSet, language)}
+                        className="inline-flex items-center gap-0.5 rounded-full px-2 py-1 font-semibold text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:opacity-30"
+                        title={nextSet ? `Ir a ${nextSet.code} · ${nextSet.name}` : 'Última edición'}
+                      >
+                        <span className="hidden sm:inline">{nextSet?.code ?? ''}</span>
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="ml-1">
                     <div className="flex items-center gap-2">
                       <span
                         className="text-xs font-bold tracking-wide"
@@ -1146,6 +1195,37 @@ export default function App() {
                     className="flex items-center justify-center py-8 text-xs text-[var(--text-muted)]"
                   >
                     Cargando más cartas ({visibleCount} de {filteredVariants.length})...
+                  </div>
+                )}
+
+                {/* Bottom Prev / Next expansion bar so after finishing a set you jump straight to the next */}
+                {(prevSet || nextSet) && (
+                  <div className="mt-8 flex items-center justify-between gap-3 border-t border-[var(--border-soft)] pt-5">
+                    {prevSet ? (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectSet(prevSet)}
+                        onMouseEnter={() => prefetchSetCards(prevSet, language)}
+                        className="inline-flex items-center gap-2 rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-semibold text-[var(--text-secondary)] shadow-xs transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                        <span>{prevSet.code}</span>
+                      </button>
+                    ) : (
+                      <div />
+                    )}
+
+                    {nextSet && (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectSet(nextSet)}
+                        onMouseEnter={() => prefetchSetCards(nextSet, language)}
+                        className="inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold text-[var(--accent-fg)] shadow-sm transition hover:opacity-90"
+                      >
+                        <span>Siguiente: {nextSet.code}</span>
+                        <ChevronRight className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
                 )}
               </>

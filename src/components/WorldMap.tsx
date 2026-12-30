@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Compass, Loader2 } from 'lucide-react';
+import { Check, Compass, Loader2 } from 'lucide-react';
 import { OFFICIAL_SET_COVERS } from '../data/setCovers';
 import { getFallbackSetCoverUrl, prefetchSetCards } from '../services/optcgApi';
 import type { CardLanguage, CardSet, CollectionMap } from '../types/tcg';
@@ -28,6 +28,14 @@ interface MapPoint {
   y: number; // pixels in SVG viewBox
   ownedCount: number;
   cachedTotal: number | null;
+  pct: number;
+  isComplete: boolean;
+}
+
+interface RouteSegment {
+  key: string;
+  d: string;
+  completed: boolean;
 }
 
 export function WorldMap({
@@ -70,8 +78,8 @@ export function WorldMap({
     });
   }, [sets, activeSea]);
 
-  // Compute serpentine Grand Line island coordinates (4 per row on desktop viewBox 1000px wide)
-  const { points, pathD, mapHeight } = useMemo(() => {
+  // Compute serpentine Grand Line island coordinates & individual route segments
+  const { points, segments, mapHeight } = useMemo(() => {
     const cols = 4;
     const xPositions = [130, 375, 625, 870];
     const rowSpacing = 164;
@@ -87,40 +95,53 @@ export function WorldMap({
       const waveOffset = colInRow % 2 === 0 ? -12 : 12;
       const x = xPositions[col];
       const y = topPadding + row * rowSpacing + waveOffset;
+      const ownedCount = ownedBySetId[set.id] ?? 0;
+      const cachedTotal = setTotals[set.id] ?? null;
+      const pct =
+        cachedTotal && cachedTotal > 0
+          ? Math.min(100, Math.round((ownedCount / cachedTotal) * 100))
+          : ownedCount > 0
+          ? 12
+          : 0;
+      const isComplete = Boolean(cachedTotal && cachedTotal > 0 && ownedCount >= cachedTotal);
 
       return {
         set,
         x,
         y,
-        ownedCount: ownedBySetId[set.id] ?? 0,
-        cachedTotal: setTotals[set.id] ?? null,
+        ownedCount,
+        cachedTotal,
+        pct,
+        isComplete,
       };
     });
 
-    // Build smooth cubic bezier SVG path connecting consecutive islands
-    let d = '';
-    for (let i = 0; i < pts.length; i++) {
-      const p = pts[i];
-      if (i === 0) {
-        d += `M ${p.x} ${p.y}`;
+    // Build individual smooth cubic bezier SVG segments between consecutive islands
+    // Each segment lights up green when its origin island reaches 100%!
+    const segs: RouteSegment[] = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const prev = pts[i];
+      const next = pts[i + 1];
+      const sameRow = Math.abs(next.y - prev.y) < 60;
+      let d = '';
+      if (sameRow) {
+        const midX = (prev.x + next.x) / 2;
+        d = `M ${prev.x} ${prev.y} C ${midX} ${prev.y}, ${midX} ${next.y}, ${next.x} ${next.y}`;
       } else {
-        const prev = pts[i - 1];
-        const sameRow = Math.abs(p.y - prev.y) < 60;
-        if (sameRow) {
-          const midX = (prev.x + p.x) / 2;
-          d += ` C ${midX} ${prev.y}, ${midX} ${p.y}, ${p.x} ${p.y}`;
-        } else {
-          // Smooth U-turn curve to the next row
-          const edgeX = prev.x > 500 ? 965 : 35;
-          d += ` C ${edgeX} ${prev.y}, ${edgeX} ${p.y}, ${p.x} ${p.y}`;
-        }
+        const edgeX = prev.x > 500 ? 965 : 35;
+        d = `M ${prev.x} ${prev.y} C ${edgeX} ${prev.y}, ${edgeX} ${next.y}, ${next.x} ${next.y}`;
       }
+      segs.push({
+        key: `${prev.set.id}->${next.set.id}`,
+        d,
+        completed: prev.isComplete,
+      });
     }
 
     const totalRows = Math.max(1, Math.ceil(visibleSets.length / cols));
     const height = topPadding + (totalRows - 1) * rowSpacing + 115;
 
-    return { points: pts, pathD: d, mapHeight: height };
+    return { points: pts, segments: segs, mapHeight: height };
   }, [visibleSets, ownedBySetId, setTotals]);
 
   return (
@@ -173,45 +194,42 @@ export function WorldMap({
             {/* Desktop / Tablet Interactive SVG Route Map */}
             <div className="hidden md:block">
               <div className="relative w-full" style={{ height: `${mapHeight}px` }}>
-                {/* Route SVG */}
+                {/* Route SVG — individual segments turn emerald green when origin island is 100% */}
                 <svg
                   viewBox={`0 0 1000 ${mapHeight}`}
                   preserveAspectRatio="none"
                   className="pointer-events-none absolute inset-0 h-full w-full"
                 >
-                  {/* Soft glow under route */}
-                  <path
-                    d={pathD}
-                    fill="none"
-                    stroke="var(--map-route-glow)"
-                    strokeWidth="6"
-                    strokeLinecap="round"
-                  />
-                  {/* Minimalist dashed route path */}
-                  <path
-                    d={pathD}
-                    fill="none"
-                    stroke="var(--map-route)"
-                    strokeWidth="1.75"
-                    strokeDasharray="5 7"
-                    strokeLinecap="round"
-                  />
+                  {segments.map((seg) => (
+                    <g key={seg.key}>
+                      <path
+                        d={seg.d}
+                        fill="none"
+                        stroke={seg.completed ? 'rgba(34, 197, 94, 0.25)' : 'var(--map-route-glow)'}
+                        strokeWidth={seg.completed ? '8' : '6'}
+                        strokeLinecap="round"
+                      />
+                      <path
+                        d={seg.d}
+                        fill="none"
+                        stroke={seg.completed ? 'var(--accent)' : 'var(--map-route)'}
+                        strokeWidth={seg.completed ? '2.8' : '1.75'}
+                        strokeDasharray={seg.completed ? undefined : '5 7'}
+                        strokeLinecap="round"
+                      />
+                    </g>
+                  ))}
                 </svg>
 
                 {/* Island Nodes */}
-                {points.map(({ set, x, y, ownedCount, cachedTotal }) => {
-                  const pct =
-                    cachedTotal && cachedTotal > 0
-                      ? Math.min(100, Math.round((ownedCount / cachedTotal) * 100))
-                      : ownedCount > 0
-                      ? 12
-                      : 0;
+                {points.map(({ set, x, y, ownedCount, cachedTotal, pct, isComplete }) => {
                   const radius = 32;
                   const circumference = 2 * Math.PI * radius;
                   const dashOffset = circumference - (pct / 100) * circumference;
                   const officialCover = OFFICIAL_SET_COVERS[set.id];
                   const coverUrl =
                     officialCover ?? setCovers[set.id] ?? getFallbackSetCoverUrl(set, language);
+                  const ringColor = isComplete ? 'var(--accent)' : set.accentColor;
 
                   return (
                     <button
@@ -267,7 +285,7 @@ export function WorldMap({
                               cy="34"
                               r={radius}
                               fill="none"
-                              stroke={set.accentColor}
+                              stroke={ringColor}
                               strokeWidth="2.8"
                               strokeDasharray={circumference}
                               strokeDashoffset={dashOffset}
@@ -275,6 +293,13 @@ export function WorldMap({
                             />
                           )}
                         </svg>
+
+                        {/* 100% Completed emerald check badge */}
+                        {isComplete && (
+                          <span className="absolute -top-0.5 -right-0.5 z-20 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)] shadow-md ring-2 ring-[var(--map-bg)]">
+                            <Check className="h-3 w-3 stroke-[3]" />
+                          </span>
+                        )}
 
                         {/* Hover halo */}
                         <span
@@ -308,82 +333,103 @@ export function WorldMap({
 
             {/* Mobile Vertical Route Map */}
             <div className="relative px-5 py-6 md:hidden">
-              <div className="absolute top-10 bottom-10 left-[43px] border-l border-dashed border-[var(--border-strong)]" />
-              <div className="space-y-3.5">
-                {points.map(({ set, ownedCount, cachedTotal }) => {
+              <div className="space-y-0">
+                {points.map(({ set, ownedCount, cachedTotal, pct, isComplete }, idx) => {
                   const officialCover = OFFICIAL_SET_COVERS[set.id];
                   const coverUrl =
                     officialCover ?? setCovers[set.id] ?? getFallbackSetCoverUrl(set, language);
-                  const pct =
-                    cachedTotal && cachedTotal > 0
-                      ? Math.min(100, Math.round((ownedCount / cachedTotal) * 100))
-                      : 0;
+                  const hasNext = idx < points.length - 1;
                   return (
-                    <button
-                      key={set.id}
-                      type="button"
-                      onClick={() => onSelectSet(set)}
-                      onTouchStart={() => prefetchSetCards(set, language)}
-                      className="group relative flex w-full items-center gap-3.5 text-left"
-                    >
-                      {/* Clean centered booster/deck cover thumbnail */}
-                      <div
-                        className="relative z-10 h-16 w-12 shrink-0 overflow-hidden rounded-xl border bg-[var(--bg-surface)] shadow-sm transition group-active:scale-95"
-                        style={{
-                          borderColor: ownedCount > 0 ? set.accentColor : 'var(--border-soft)',
-                        }}
-                      >
-                        <img
-                          src={coverUrl}
-                          alt={set.name}
-                          loading="lazy"
-                          decoding="async"
-                          referrerPolicy="no-referrer"
-                          className={`absolute inset-0 h-full w-full ${
-                            officialCover
-                              ? 'object-contain p-1'
-                              : 'object-cover object-top'
-                          }`}
-                          onError={(e) => {
-                            e.currentTarget.style.display = 'none';
-                          }}
+                    <div key={set.id} className="relative pb-3.5 last:pb-0">
+                      {/* Per-segment vertical route connector — turns solid green at 100% */}
+                      {hasNext && (
+                        <div
+                          className={[
+                            'pointer-events-none absolute top-14 bottom-0 left-[23px] w-0.5',
+                            isComplete
+                              ? 'bg-[var(--accent)]'
+                              : 'border-l border-dashed border-[var(--border-strong)]',
+                          ].join(' ')}
                         />
-                      </div>
+                      )}
 
-                      <div className="min-w-0 flex-1 border-b border-[var(--border-soft)] pb-3">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="shrink-0 rounded-md bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-bold tracking-wide ring-1 ring-[var(--border-soft)]"
-                            style={{ color: set.accentColor }}
-                          >
-                            {set.code}
-                          </span>
-                          <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
-                            {set.name}
-                          </p>
-                        </div>
-                        <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
-                          <span>
-                            {ownedCount > 0
-                              ? cachedTotal
-                                ? `${ownedCount} de ${cachedTotal} variantes`
-                                : `${ownedCount} variantes`
-                              : 'Explorar isla →'}
-                          </span>
-                          {ownedCount > 0 && cachedTotal && (
-                            <span className="font-semibold text-[var(--accent)]">{pct}%</span>
+                      <button
+                        type="button"
+                        onClick={() => onSelectSet(set)}
+                        onTouchStart={() => prefetchSetCards(set, language)}
+                        className="group relative flex w-full items-center gap-3.5 text-left"
+                      >
+                        {/* Clean centered booster/deck cover thumbnail */}
+                        <div
+                          className="relative z-10 h-16 w-12 shrink-0 overflow-hidden rounded-xl border-2 bg-[var(--bg-surface)] shadow-sm transition group-active:scale-95"
+                          style={{
+                            borderColor: isComplete
+                              ? 'var(--accent)'
+                              : ownedCount > 0
+                              ? set.accentColor
+                              : 'var(--border-soft)',
+                          }}
+                        >
+                          <img
+                            src={coverUrl}
+                            alt={set.name}
+                            loading="lazy"
+                            decoding="async"
+                            referrerPolicy="no-referrer"
+                            className={`absolute inset-0 h-full w-full ${
+                              officialCover
+                                ? 'object-contain p-1'
+                                : 'object-cover object-top'
+                            }`}
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                          />
+                          {isComplete && (
+                            <span className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)] shadow">
+                              <Check className="h-2.5 w-2.5 stroke-[3]" />
+                            </span>
                           )}
                         </div>
-                        {ownedCount > 0 && cachedTotal && (
-                          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
-                            <div
-                              className="h-full rounded-full"
-                              style={{ width: `${pct}%`, backgroundColor: set.accentColor }}
-                            />
+
+                        <div className="min-w-0 flex-1 border-b border-[var(--border-soft)] pb-3">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="shrink-0 rounded-md bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-bold tracking-wide ring-1 ring-[var(--border-soft)]"
+                              style={{ color: isComplete ? 'var(--accent)' : set.accentColor }}
+                            >
+                              {set.code}
+                            </span>
+                            <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                              {set.name}
+                            </p>
                           </div>
-                        )}
-                      </div>
-                    </button>
+                          <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+                            <span>
+                              {ownedCount > 0
+                                ? cachedTotal
+                                  ? `${ownedCount} de ${cachedTotal} variantes`
+                                  : `${ownedCount} variantes`
+                                : 'Explorar isla →'}
+                            </span>
+                            {ownedCount > 0 && cachedTotal && (
+                              <span className="font-semibold text-[var(--accent)]">{pct}%</span>
+                            )}
+                          </div>
+                          {ownedCount > 0 && cachedTotal && (
+                            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+                              <div
+                                className="h-full rounded-full"
+                                style={{
+                                  width: `${pct}%`,
+                                  backgroundColor: isComplete ? 'var(--accent)' : set.accentColor,
+                                }}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    </div>
                   );
                 })}
               </div>
