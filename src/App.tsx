@@ -180,18 +180,23 @@ export default function App() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
-  // Apply light/dark class on <html> and update mobile browser theme-color
+  // Apply light/dark class on <html> and update mobile/iOS status bar & theme-color
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark');
+    const isDark = theme === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    document.documentElement.style.colorScheme = theme;
     try {
       localStorage.setItem('ohara_theme', theme);
     } catch {
       // Ignore storage errors
     }
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) {
-      meta.setAttribute('content', theme === 'dark' ? '#121110' : '#faf6ee');
-    }
+    const bgHex = isDark ? '#121110' : '#faf6ee';
+    // Re-create meta[name="theme-color"] so iOS Safari / PWA immediately repaints the top status bar
+    document.querySelectorAll('meta[name="theme-color"]').forEach((el) => el.remove());
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.content = bgHex;
+    document.head.appendChild(meta);
   }, [theme]);
 
   const showToast = (msg: string) => {
@@ -882,13 +887,19 @@ export default function App() {
           <div className="space-y-6">
             <div className="space-y-4">
               {/* Illustrated Biblioteca Ohara Hero Banner */}
-              <div className="ohara-card-shadow relative overflow-hidden rounded-3xl border-2 border-[var(--border-soft)] bg-[#faf6ee] shadow-[0_4px_0_var(--border-soft)] dark:bg-[#1b1917]">
+              <div className="ohara-card-shadow relative overflow-hidden rounded-3xl border-2 border-[var(--border-soft)] bg-[var(--bg-surface)] shadow-[0_4px_0_var(--border-soft)]">
                 <img
                   src="./ohara-banner.jpg"
                   alt="Isla de Biblioteca Ohara"
-                  className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[78%_52%] transition duration-300 sm:object-[72%_50%] dark:brightness-[0.8] dark:contrast-[1.05]"
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[78%_52%] transition duration-300 sm:object-[72%_50%] dark:brightness-[0.68] dark:contrast-[1.08] dark:saturate-[0.92]"
                 />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#faf6ee]/95 via-[#faf6ee]/82 to-[#faf6ee]/10 sm:via-[#faf6ee]/68 sm:to-transparent dark:from-[#1b1917]/95 dark:via-[#1b1917]/82 dark:to-[#1b1917]/15 sm:dark:via-[#1b1917]/68 sm:dark:to-transparent" />
+                <div
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    background:
+                      'linear-gradient(90deg, var(--banner-scrim-start) 0%, var(--banner-scrim-mid) 52%, var(--banner-scrim-end) 100%)',
+                  }}
+                />
 
                 <div className="relative z-10 flex min-h-[144px] flex-col justify-center px-5 py-5 sm:min-h-[168px] sm:max-w-[58%] sm:px-7 sm:py-6">
                   <span className="mb-2 inline-flex w-fit items-center gap-1.5 rounded-full border border-emerald-600/25 bg-[var(--bg-surface)]/90 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-[var(--accent)] uppercase shadow-2xs backdrop-blur-xs">

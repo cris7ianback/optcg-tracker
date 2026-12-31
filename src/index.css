@@ -1,6 +1,8 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  color-scheme: light;
   /* Light Theme — Pergamino cálido & Verde Ohara */
   --bg-app: #faf6ee;
   --bg-header: rgba(250, 246, 238, 0.88);
@@ -17,6 +19,9 @@
   --accent-soft: rgba(21, 128, 61, 0.11);
   --accent-warm: #d97706;
   --accent-warm-soft: rgba(217, 119, 6, 0.12);
+  --banner-scrim-start: rgba(250, 246, 238, 0.96);
+  --banner-scrim-mid: rgba(250, 246, 238, 0.78);
+  --banner-scrim-end: rgba(250, 246, 238, 0.08);
   --map-bg: #f3ede0;
   --map-grid: rgba(120, 113, 108, 0.09);
   --map-glow: rgba(21, 128, 61, 0.06);
@@ -27,6 +32,7 @@
 }
 
 html.dark {
+  color-scheme: dark;
   /* Warm Dark Theme — Biblioteca nocturna (carbón cálido + esmeralda + ámbar) */
   --bg-app: #121110;
   --bg-header: rgba(18, 17, 16, 0.88);
@@ -43,6 +49,9 @@ html.dark {
   --accent-soft: rgba(34, 197, 94, 0.14);
   --accent-warm: #f59e0b;
   --accent-warm-soft: rgba(245, 158, 11, 0.14);
+  --banner-scrim-start: rgba(22, 20, 18, 0.96);
+  --banner-scrim-mid: rgba(22, 20, 18, 0.82);
+  --banner-scrim-end: rgba(22, 20, 18, 0.28);
   --map-bg: #171513;
   --map-grid: rgba(180, 168, 152, 0.055);
   --map-glow: rgba(34, 197, 94, 0.06);

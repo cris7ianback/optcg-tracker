@@ -11,6 +11,16 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Biblioteca Ohara" />
+    <script>
+      try {
+        if (localStorage.getItem('ohara_theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+          document.documentElement.style.colorScheme = 'dark';
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute('content', '#121110');
+        }
+      } catch (e) {}
+    </script>
     <meta
       name="description"
       content="Control de colección de cartas TCG para Web, iPhone y Android"
