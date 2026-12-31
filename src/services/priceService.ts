@@ -1,14 +1,29 @@
 // Daily TCGPlayer market prices (USD) fetched in background from optcgapi.com
 // Cached compactly in localStorage for 12 hours (~90KB) so startup stays instant.
 
-const PRICE_CACHE_KEY = 'ohara_tcgplayer_prices_v2';
+const PRICE_CACHE_KEY = 'ohara_tcgplayer_prices_v3';
 const PRICE_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
 
 interface PriceRow {
   card_image_id?: string | null;
   card_set_id?: string | null;
+  set_id?: string | null;
   card_name?: string | null;
   market_price?: number | null;
+}
+
+const SPECIAL_VARIANT_RE =
+  /\((SP|Alternate Art|Alt Art|Parallel|Manga|Wanted Poster|TR|Treasure Rare|Gold|Silver|Anniversary|Super Alternate Art|Red Super Alternate Art|Box Topper|Jolly Roger Foil|Full Art|Textured Foil|Pirate Foil|Winner|Championship|Finalist|Judge|Serial)\b/i;
+
+function isSpecialVariantRow(row: PriceRow): boolean {
+  return SPECIAL_VARIANT_RE.test(row.card_name ?? '');
+}
+
+function isOriginSetMatch(row: PriceRow, baseId?: string): boolean {
+  if (!row.set_id || !baseId) return false;
+  const setPrefix = row.set_id.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  const cardPrefix = baseId.split('-')[0]?.toUpperCase();
+  return Boolean(setPrefix && cardPrefix && setPrefix === cardPrefix);
 }
 
 export function makePrizeVariantId(cardSetId: string, cardName: string): string {
@@ -69,22 +84,42 @@ export async function fetchMarketPrices(): Promise<PriceMap> {
       const promoRows: PriceRow[] = promosRes.ok ? await promosRes.json() : [];
 
       const map: PriceMap = {};
+      // Track quality tier per key so base cards never get overwritten by mis-tagged SP/Alt Art prices:
+      // 3 = exact origin set & non-special base card, 2 = non-special card, 1 = suffixed special variant
+      const quality: Record<string, number> = {};
 
-      for (const row of [...setRows, ...deckRows]) {
+      for (const row of [...deckRows, ...setRows]) {
         const price = row.market_price;
         if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) continue;
 
         const imgId = row.card_image_id?.trim().toUpperCase();
         const baseId = row.card_set_id?.trim().toUpperCase();
+        if (!imgId) continue;
 
-        // Store exact variant price by card_image_id (e.g. OP05-119, OP05-119_P1, OP05-119_P2)
-        // If duplicate card_image_id exists, keep the first (base) or higher if alt art
-        if (imgId && !(imgId in map)) {
-          map[imgId] = Math.round(price * 100) / 100;
+        const rounded = Math.round(price * 100) / 100;
+        const hasVariantSuffix = /_(P|R)\d+$/i.test(imgId);
+        const specialName = isSpecialVariantRow(row);
+
+        // Guard: optcgapi sometimes puts a base card_image_id (no _p1/_p2) on a newer SP / Alt Art / Manga
+        // (e.g. "Law & Bepo (SP)" from OP-18 using imgId "ST24-004"). NEVER assign that to the base card!
+        if (!hasVariantSuffix && specialName) {
+          continue;
         }
-        // Fallback base card price if not yet present
-        if (baseId && !(baseId in map) && imgId === baseId) {
-          map[baseId] = Math.round(price * 100) / 100;
+
+        const rowQuality = !hasVariantSuffix
+          ? isOriginSetMatch(row, baseId)
+            ? 3
+            : 2
+          : 1;
+
+        const prevQuality = quality[imgId] ?? 0;
+        if (
+          !(imgId in map) ||
+          rowQuality > prevQuality ||
+          (rowQuality === prevQuality && !hasVariantSuffix && rounded < map[imgId])
+        ) {
+          map[imgId] = rounded;
+          quality[imgId] = rowQuality;
         }
       }
 
