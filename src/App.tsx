@@ -634,7 +634,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setScannerOpen(true)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-semibold text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              className="ohara-tactile inline-flex h-8 items-center gap-1.5 rounded-full border-[var(--border-soft)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-semibold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
               title="Escanear carta con cámara"
               aria-label="Escanear carta con cámara"
             >
@@ -748,21 +748,32 @@ export default function App() {
           /* VIEW 1: WORLD MAP OF EXPANSIONS + GLOBAL SEARCH */
           <div className="space-y-6">
             <div className="space-y-4">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
+              {/* Illustrated Biblioteca Ohara Hero Banner */}
+              <div className="ohara-card-shadow relative overflow-hidden rounded-3xl border-2 border-[var(--border-soft)] bg-[#faf6ee] shadow-[0_4px_0_var(--border-soft)] dark:bg-[#1b1917]">
+                <img
+                  src="./ohara-banner.jpg"
+                  alt="Isla de Biblioteca Ohara"
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[78%_52%] transition duration-300 sm:object-[72%_50%] dark:brightness-[0.8] dark:contrast-[1.05]"
+                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#faf6ee]/95 via-[#faf6ee]/82 to-[#faf6ee]/10 sm:via-[#faf6ee]/68 sm:to-transparent dark:from-[#1b1917]/95 dark:via-[#1b1917]/82 dark:to-[#1b1917]/15 sm:dark:via-[#1b1917]/68 sm:dark:to-transparent" />
+
+                <div className="relative z-10 flex min-h-[144px] flex-col justify-center px-5 py-5 sm:min-h-[168px] sm:max-w-[58%] sm:px-7 sm:py-6">
+                  <span className="mb-2 inline-flex w-fit items-center gap-1.5 rounded-full border border-emerald-600/25 bg-[var(--bg-surface)]/90 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-[var(--accent)] uppercase shadow-2xs backdrop-blur-xs">
+                    Catálogo {language} · Oficial + Premios
+                  </span>
                   <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
                     Mapa de Expansiones
                   </h1>
-                  <p className="mt-1 text-xs text-[var(--text-muted)]">
-                    Elegí una isla o buscá cualquier carta en todo el catálogo ({language}).
+                  <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[var(--text-secondary)]">
+                    Explora cada isla del Grand Line, registra tus cartas y sigue el valor de tu colección.
                   </p>
                 </div>
               </div>
 
-              {/* 4-Tile Bento Stats Strip */}
+              {/* 4-Tile Tactile Bento Stats Strip */}
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
-                <div className="ohara-card-shadow rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-3">
-                  <p className="text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                <div className="ohara-tactile rounded-2xl border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-3">
+                  <p className="text-[10px] font-bold tracking-wider text-[var(--text-muted)] uppercase">
                     Tengo
                   </p>
                   <p className="tabular-nums mt-1 text-lg font-extrabold tracking-tight text-[var(--accent)]">
@@ -773,8 +784,8 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="ohara-card-shadow rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-3">
-                  <p className="text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                <div className="ohara-tactile rounded-2xl border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-3">
+                  <p className="text-[10px] font-bold tracking-wider text-[var(--text-muted)] uppercase">
                     Faltan
                   </p>
                   <p className="tabular-nums mt-1 text-lg font-extrabold tracking-tight text-[var(--text-primary)]">
@@ -785,9 +796,9 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="ohara-card-shadow rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-3">
+                <div className="ohara-tactile rounded-2xl border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-3">
                   <div className="flex items-center justify-between">
-                    <p className="text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                    <p className="text-[10px] font-bold tracking-wider text-[var(--text-muted)] uppercase">
                       Progreso
                     </p>
                     <span className="tabular-nums text-[10px] font-bold text-[var(--accent)]">
@@ -797,9 +808,9 @@ export default function App() {
                   <p className="tabular-nums mt-1 text-lg font-extrabold tracking-tight text-[var(--text-primary)]">
                     {globalStats.total > 0 ? `${globalStats.pct}%` : '—'}
                   </p>
-                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-amber-500 transition-all duration-500"
+                      className="h-full rounded-full bg-gradient-to-r from-[#20A4D8] via-emerald-500 to-amber-500 transition-all duration-500"
                       style={{ width: `${globalStats.pct}%` }}
                     />
                   </div>
@@ -811,10 +822,10 @@ export default function App() {
                     setShowTopValue(true);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="ohara-card-shadow group rounded-2xl border border-amber-500/30 bg-gradient-to-br from-[var(--bg-surface)] to-[var(--accent-warm-soft)] px-3.5 py-3 text-left transition hover:-translate-y-0.5 hover:border-amber-500/55"
+                  className="ohara-tactile-warm group rounded-2xl border-amber-500/40 bg-gradient-to-br from-[var(--bg-surface)] to-[var(--accent-warm-soft)] px-3.5 py-3 text-left"
                   title="Ver ranking de tus cartas más valiosas"
                 >
-                  <p className="flex items-center justify-between text-[10px] font-semibold tracking-wider text-[var(--accent-warm)] uppercase">
+                  <p className="flex items-center justify-between text-[10px] font-bold tracking-wider text-[var(--accent-warm)] uppercase">
                     <span className="inline-flex items-center gap-1">
                       <Trophy className="h-3 w-3" />
                       Valor TCGPlayer
@@ -864,7 +875,7 @@ export default function App() {
                         setShowTopValue(true);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
-                      className="inline-flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded-full border border-amber-500/35 bg-[var(--accent-warm-soft)] px-4 py-2.5 text-xs font-semibold text-[var(--accent-warm)] shadow-xs transition hover:border-amber-500/60 sm:flex-initial"
+                      className="ohara-tactile-warm inline-flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded-full border-amber-500/40 bg-[var(--accent-warm-soft)] px-4 py-2.5 text-xs font-bold text-[var(--accent-warm)] sm:flex-initial"
                     >
                       <Trophy className="h-3.5 w-3.5" />
                       <span>Top Valor</span>
@@ -874,7 +885,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => handleSelectSet(lastVisitedSet)}
-                        className="inline-flex flex-1 shrink-0 items-center justify-center gap-2 rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-semibold text-[var(--text-secondary)] shadow-xs transition hover:border-[var(--accent)] hover:text-[var(--text-primary)] sm:flex-initial"
+                        className="ohara-tactile inline-flex flex-1 shrink-0 items-center justify-center gap-2 rounded-full border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-bold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--text-primary)] sm:flex-initial"
                       >
                         <History className="h-3.5 w-3.5 text-[var(--accent)]" />
                         <span>Continuar {lastVisitedSet.code}</span>

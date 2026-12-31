@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, Compass, Loader2 } from 'lucide-react';
+import { Check, Loader2, Trophy } from 'lucide-react';
 import { OFFICIAL_SET_COVERS } from '../data/setCovers';
 import { getFallbackSetCoverUrl, prefetchSetCards } from '../services/optcgApi';
 import type { CardLanguage, CardSet, CollectionMap } from '../types/tcg';
@@ -199,14 +199,44 @@ export function WorldMap({
       </div>
 
       {/* Minimalist Nautical Map Canvas */}
-      <div className="map-grid-bg ohara-card-shadow relative overflow-hidden rounded-3xl border border-[var(--border-soft)]">
-        {/* Subtle compass watermark */}
-        <div className="pointer-events-none absolute top-5 right-6 flex items-center gap-2 text-[var(--text-muted)] opacity-45">
-          <Compass className="h-5 w-5" />
-          <span className="text-[10px] font-semibold tracking-[0.25em] uppercase">
-            Grand Line
-          </span>
+      <div className="map-grid-bg ohara-card-shadow relative overflow-hidden rounded-3xl border-2 border-[var(--border-soft)] shadow-[0_4px_0_var(--border-soft)]">
+        {/* Hand-drawn Nautical Compass Rose Watermark */}
+        <div className="pointer-events-none absolute top-4 right-5 flex items-center gap-2.5 text-[var(--text-muted)] opacity-35">
+          <div className="text-right">
+            <span className="block text-[9px] font-bold tracking-[0.28em] uppercase">
+              Grand Line
+            </span>
+            <span className="block text-[8px] font-semibold tracking-[0.2em] uppercase opacity-80">
+              Carta Náutica
+            </span>
+          </div>
+          <svg
+            viewBox="0 0 64 64"
+            className="h-11 w-11"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          >
+            <circle cx="32" cy="32" r="24" strokeDasharray="3 3" />
+            <circle cx="32" cy="32" r="18" />
+            <path d="M32 4 L36 26 L58 32 L36 38 L32 60 L28 38 L6 32 L28 26 Z" fill="currentColor" fillOpacity="0.14" />
+            <path d="M32 4 L36 26 L32 32 Z" fill="currentColor" fillOpacity="0.5" />
+            <circle cx="32" cy="32" r="3.5" fill="currentColor" />
+          </svg>
         </div>
+
+        {/* Subtle hand-drawn wave doodles */}
+        <svg
+          className="pointer-events-none absolute bottom-4 left-5 h-6 w-28 text-[#20A4D8] opacity-25"
+          viewBox="0 0 120 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+        >
+          <path d="M4 10 Q 14 2, 24 10 T 44 10 T 64 10 T 84 10" />
+          <path d="M22 19 Q 32 11, 42 19 T 62 19 T 82 19 T 102 19" />
+        </svg>
 
         {loadingSets ? (
           <div className="flex h-80 flex-col items-center justify-center gap-3 text-[var(--text-muted)]">
@@ -275,23 +305,29 @@ export function WorldMap({
                         </span>
                       )}
                       {/* Circular Island Node with Official Expansion Box/Pack Cover */}
-                      <div className="relative flex h-[74px] w-[74px] items-center justify-center rounded-full bg-[var(--bg-surface)] shadow-sm transition-transform duration-200 group-hover:scale-110">
+                      <div className="relative flex h-[76px] w-[76px] items-center justify-center rounded-full border-2 border-[var(--border-soft)] bg-[var(--bg-surface)] shadow-[0_4px_0_var(--border-soft)] transition-all duration-200 group-hover:-translate-y-1 group-hover:scale-105 group-hover:shadow-[0_6px_0_var(--border-strong)]">
                         <div className="absolute inset-2 flex items-center justify-center overflow-hidden rounded-full bg-[var(--bg-subtle)]">
-                          <img
-                            src={coverUrl}
-                            alt={set.name}
-                            loading="lazy"
-                            decoding="async"
-                            referrerPolicy="no-referrer"
-                            className={`h-full w-full transition duration-200 group-hover:scale-105 ${
-                              officialCover
-                                ? 'object-contain p-1.5 opacity-95 group-hover:opacity-100'
-                                : 'object-cover object-top opacity-90 group-hover:opacity-100'
-                            }`}
-                            onError={(e) => {
-                              e.currentTarget.style.display = 'none';
-                            }}
-                          />
+                          {set.id === 'PRIZE' ? (
+                            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 text-amber-950">
+                              <Trophy className="h-7 w-7 drop-shadow-xs" />
+                            </div>
+                          ) : (
+                            <img
+                              src={coverUrl}
+                              alt={set.name}
+                              loading="lazy"
+                              decoding="async"
+                              referrerPolicy="no-referrer"
+                              className={`h-full w-full transition duration-200 group-hover:scale-105 ${
+                                officialCover
+                                  ? 'object-contain p-1.5 opacity-95 group-hover:opacity-100'
+                                  : 'object-cover object-top opacity-90 group-hover:opacity-100'
+                              }`}
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
+                            />
+                          )}
                         </div>
 
                         <svg className="pointer-events-none absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 68 68">
@@ -394,21 +430,27 @@ export function WorldMap({
                               : 'var(--border-soft)',
                           }}
                         >
-                          <img
-                            src={coverUrl}
-                            alt={set.name}
-                            loading="lazy"
-                            decoding="async"
-                            referrerPolicy="no-referrer"
-                            className={`absolute inset-0 h-full w-full ${
-                              officialCover
-                                ? 'object-contain p-1'
-                                : 'object-cover object-top'
-                            }`}
-                            onError={(e) => {
-                              e.currentTarget.style.display = 'none';
-                            }}
-                          />
+                          {set.id === 'PRIZE' ? (
+                            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 text-amber-950">
+                              <Trophy className="h-6 w-6" />
+                            </div>
+                          ) : (
+                            <img
+                              src={coverUrl}
+                              alt={set.name}
+                              loading="lazy"
+                              decoding="async"
+                              referrerPolicy="no-referrer"
+                              className={`absolute inset-0 h-full w-full ${
+                                officialCover
+                                  ? 'object-contain p-1'
+                                  : 'object-cover object-top'
+                              }`}
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
+                            />
+                          )}
                           {isComplete && (
                             <span className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)] shadow">
                               <Check className="h-2.5 w-2.5 stroke-[3]" />
