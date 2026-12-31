@@ -66,8 +66,8 @@ html.dark {
 }
 
 .font-display {
-  font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
-  font-optical-sizing: auto;
+  font-family: 'Rubik', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  letter-spacing: -0.02em;
 }
 
 .tabular-nums {
