@@ -545,6 +545,85 @@ export async function findCardVariantsByCode(
   }
 }
 
+/**
+ * Resolve a list of specific variant IDs (e.g. top-valued owned cards) into FlattenedVariant items
+ * in a single pass over the cached global index, preserving the input order.
+ */
+export async function findCardVariantsByIds(
+  variantIds: string[],
+  language: CardLanguage,
+  sets: CardSet[]
+): Promise<FlattenedVariant[]> {
+  if (variantIds.length === 0) return [];
+
+  try {
+    const byId = await loadGlobalIndex(language);
+    const packIdToSetId = new Map<string, string>();
+    for (const s of sets) {
+      if (s.packId) packIdToSetId.set(s.packId, s.id);
+    }
+
+    // Build case-insensitive lookup map once
+    const upperLookup = new Map<string, { fullId: string; raw: PunkIndexCard }>();
+    for (const [fullId, raw] of Object.entries(byId)) {
+      upperLookup.set(fullId.toUpperCase(), { fullId, raw });
+    }
+
+    const results: FlattenedVariant[] = [];
+
+    for (const requestedId of variantIds) {
+      const found = upperLookup.get(requestedId.trim().toUpperCase());
+      if (!found) continue;
+
+      const { fullId, raw } = found;
+      const cardNumber = fullId.replace(/_(p|r)\d+$/i, '');
+      const cardType = parseCardType(raw.category);
+      const rarity = parseRarity(raw.rarity);
+      const { variantType, label, isAltArt } = detectVariant(fullId, rarity, cardType);
+      const setId =
+        (raw.pack_id && packIdToSetId.get(raw.pack_id)) ||
+        cardNumber.split('-')[0]?.toUpperCase() ||
+        'P';
+
+      const variant: CardVariant = {
+        id: fullId,
+        variantType,
+        label,
+        isAltArt,
+        imageUrl: toBandaiProxyUrl(raw.img_url, fullId, language, 280),
+      };
+
+      const card: CardItem = {
+        id: baseIdFromFull(fullId),
+        setId,
+        cardNumber,
+        name: raw.name || cardNumber,
+        cardType,
+        colors: parseColors(raw.colors),
+        rarity,
+        cost: cardType === 'Leader' ? undefined : raw.cost ?? undefined,
+        life: cardType === 'Leader' ? raw.cost ?? undefined : undefined,
+        power: raw.power ?? undefined,
+        counter: raw.counter ?? undefined,
+        attribute: raw.attributes?.[0],
+        traits: Array.isArray(raw.types) ? raw.types : [],
+        effect: 'Abrí la expansión para ver el texto completo y todas sus variantes.',
+        variants: [variant],
+      };
+
+      results.push({ variantId: fullId, card, variant });
+    }
+
+    return results;
+  } catch {
+    return [];
+  }
+}
+
+function baseIdFromFull(fullId: string): string {
+  return fullId.replace(/_(p|r)\d+$/i, '');
+}
+
 export async function fetchSetCards(
   set: CardSet,
   language: CardLanguage = 'EN'

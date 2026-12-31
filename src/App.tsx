@@ -19,6 +19,7 @@ import {
   SlidersHorizontal,
   Star,
   Sun,
+  Trophy,
   Upload,
   X,
   Zap,
@@ -28,6 +29,7 @@ import { AuthModal } from './components/AuthModal';
 import { CardDetailModal } from './components/CardDetailModal';
 import { CardScannerModal } from './components/CardScannerModal';
 import { CardVisual } from './components/CardVisual';
+import { TopValueView } from './components/TopValueView';
 import { WorldMap } from './components/WorldMap';
 import {
   fetchAllSetMeta,
@@ -112,6 +114,7 @@ export default function App() {
 
   // Selected expansion view
   const [selectedSet, setSelectedSet] = useState<CardSet | null>(null);
+  const [showTopValue, setShowTopValue] = useState(false);
   const [setCards, setSetCards] = useState<CardItem[]>([]);
   const [loadingCards, setLoadingCards] = useState(false);
 
@@ -445,6 +448,7 @@ export default function App() {
     (color !== 'ALL' ? 1 : 0) + (rarity !== 'ALL' ? 1 : 0) + (variantType !== 'ALL' ? 1 : 0);
 
   const handleSelectSet = (set: CardSet) => {
+    setShowTopValue(false);
     setSelectedSet(set);
     setLastSetId(set.id);
     try {
@@ -604,7 +608,10 @@ export default function App() {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3">
           <button
             type="button"
-            onClick={() => setSelectedSet(null)}
+            onClick={() => {
+              setSelectedSet(null);
+              setShowTopValue(false);
+            }}
             className="flex items-center gap-2.5 text-left transition hover:opacity-85"
           >
             <img
@@ -719,8 +726,21 @@ export default function App() {
           </div>
         )}
 
-        {/* VIEW 1: WORLD MAP OF EXPANSIONS + GLOBAL SEARCH */}
-        {!selectedSet ? (
+        {/* VIEW 0: TOP VALUE / MOST EXPENSIVE CARDS */}
+        {!selectedSet && showTopValue ? (
+          <TopValueView
+            collection={collection}
+            language={language}
+            sets={sets}
+            prices={prices}
+            totalValueUsd={globalStats.totalValueUsd}
+            onBack={() => setShowTopValue(false)}
+            onSelectSet={handleSelectSet}
+            onOpenDetail={(card, variantId) => setSelectedDetail({ card, variantId })}
+            onAdjustQuantity={handleAdjustWithFeedback}
+          />
+        ) : !selectedSet ? (
+          /* VIEW 1: WORLD MAP OF EXPANSIONS + GLOBAL SEARCH */
           <div className="space-y-6">
             <div className="space-y-4">
               <div className="flex flex-wrap items-end justify-between gap-4">
@@ -770,16 +790,28 @@ export default function App() {
                     </p>
                   </div>
                   <div className="h-6 w-px bg-[var(--border-soft)]" />
-                  <div>
-                    <p className="text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowTopValue(true);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="group -my-1 -mr-1.5 rounded-xl px-2 py-1 text-left transition hover:bg-[var(--accent-warm-soft)]"
+                    title="Ver ranking de tus cartas más valiosas"
+                  >
+                    <p className="flex items-center gap-1 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase group-hover:text-[var(--accent-warm)]">
+                      <Trophy className="h-2.5 w-2.5 text-[var(--accent-warm)]" />
                       Valor TCGPlayer
                     </p>
                     <p className="font-bold text-[var(--accent-warm)]">
                       {globalStats.totalValueUsd > 0
                         ? `${formatUsd(globalStats.totalValueUsd)} USD`
                         : '$0.00'}
+                      <span className="ml-1 text-[10px] font-semibold opacity-75 group-hover:opacity-100">
+                        ↗
+                      </span>
                     </p>
-                  </div>
+                  </button>
                 </div>
               </div>
 
@@ -816,15 +848,31 @@ export default function App() {
                   )}
                 </div>
 
-                {lastVisitedSet && !globalQuery && (
-                  <button
-                    type="button"
-                    onClick={() => handleSelectSet(lastVisitedSet)}
-                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-semibold text-[var(--text-secondary)] shadow-xs transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
-                  >
-                    <History className="h-3.5 w-3.5 text-[var(--accent)]" />
-                    <span>Continuar {lastVisitedSet.code}</span>
-                  </button>
+                {!globalQuery && (
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowTopValue(true);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="inline-flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded-full border border-amber-500/35 bg-[var(--accent-warm-soft)] px-4 py-2.5 text-xs font-semibold text-[var(--accent-warm)] shadow-xs transition hover:border-amber-500/60 sm:flex-initial"
+                    >
+                      <Trophy className="h-3.5 w-3.5" />
+                      <span>Top Valor</span>
+                    </button>
+
+                    {lastVisitedSet && (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectSet(lastVisitedSet)}
+                        className="inline-flex flex-1 shrink-0 items-center justify-center gap-2 rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-semibold text-[var(--text-secondary)] shadow-xs transition hover:border-[var(--accent)] hover:text-[var(--text-primary)] sm:flex-initial"
+                      >
+                        <History className="h-3.5 w-3.5 text-[var(--accent)]" />
+                        <span>Continuar {lastVisitedSet.code}</span>
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             </div>
