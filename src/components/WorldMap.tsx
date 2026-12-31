@@ -64,6 +64,18 @@ export function WorldMap({
     return counts;
   }, [collection, language]);
 
+  const seaCounts = useMemo(() => {
+    let booster = 0;
+    let special = 0;
+    let starter = 0;
+    for (const s of sets) {
+      if (s.series === 'Booster') booster += 1;
+      else if (s.series === 'Starter Deck') starter += 1;
+      else special += 1;
+    }
+    return { booster, special, starter };
+  }, [sets]);
+
   const visibleSets = useMemo(() => {
     return sets.filter((s) => {
       if (activeSea === 'booster') return s.series === 'Booster';
@@ -148,34 +160,46 @@ export function WorldMap({
     <section className="space-y-5">
       {/* Minimalist Sea Selector */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-1">
+        <div className="inline-flex rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-1 shadow-2xs">
           {TABS.map((tab) => {
             const active = activeSea === tab.id;
+            const count = seaCounts[tab.id];
             return (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveSea(tab.id)}
                 className={[
-                  'rounded-full px-4 py-1.5 text-xs font-semibold transition-all',
+                  'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all sm:px-4',
                   active
-                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs ring-1 ring-[var(--border-soft)]/70'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]',
                 ].join(' ')}
               >
-                {tab.label}
+                <span>{tab.label}</span>
+                {count > 0 && (
+                  <span
+                    className={`tabular-nums rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                      active
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                        : 'bg-[var(--bg-pill)] text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
 
-        <p className="text-xs text-[var(--text-muted)]">
-          {TABS.find((t) => t.id === activeSea)?.subtitle} · {visibleSets.length} islas
+        <p className="text-xs font-medium text-[var(--text-muted)]">
+          {TABS.find((t) => t.id === activeSea)?.subtitle}
         </p>
       </div>
 
       {/* Minimalist Nautical Map Canvas */}
-      <div className="map-grid-bg relative overflow-hidden rounded-3xl border border-[var(--border-soft)]">
+      <div className="map-grid-bg ohara-card-shadow relative overflow-hidden rounded-3xl border border-[var(--border-soft)]">
         {/* Subtle compass watermark */}
         <div className="pointer-events-none absolute top-5 right-6 flex items-center gap-2 text-[var(--text-muted)] opacity-45">
           <Compass className="h-5 w-5" />
@@ -392,10 +416,10 @@ export function WorldMap({
                           )}
                         </div>
 
-                        <div className="min-w-0 flex-1 border-b border-[var(--border-soft)] pb-3">
+                        <div className="min-w-0 flex-1 rounded-2xl border border-[var(--border-soft)]/80 bg-[var(--bg-surface)]/85 px-3.5 py-2.5 shadow-2xs backdrop-blur-xs transition group-active:scale-[0.99]">
                           <div className="flex items-center gap-2">
                             <span
-                              className="shrink-0 rounded-md bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-bold tracking-wide ring-1 ring-[var(--border-soft)]"
+                              className="shrink-0 rounded-md bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] font-bold tracking-wide"
                               style={{ color: isComplete ? 'var(--accent)' : set.accentColor }}
                             >
                               {set.code}
@@ -405,7 +429,7 @@ export function WorldMap({
                             </p>
                           </div>
                           <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
-                            <span>
+                            <span className="tabular-nums">
                               {ownedCount > 0
                                 ? cachedTotal
                                   ? `${ownedCount} de ${cachedTotal} variantes`
@@ -413,13 +437,15 @@ export function WorldMap({
                                 : 'Explorar isla →'}
                             </span>
                             {ownedCount > 0 && cachedTotal && (
-                              <span className="font-semibold text-[var(--accent)]">{pct}%</span>
+                              <span className="tabular-nums font-bold text-[var(--accent)]">
+                                {pct}%
+                              </span>
                             )}
                           </div>
                           {ownedCount > 0 && cachedTotal && (
                             <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
                               <div
-                                className="h-full rounded-full"
+                                className="h-full rounded-full transition-all duration-300"
                                 style={{
                                   width: `${pct}%`,
                                   backgroundColor: isComplete ? 'var(--accent)' : set.accentColor,

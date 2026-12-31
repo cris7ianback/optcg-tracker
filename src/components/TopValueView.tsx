@@ -163,7 +163,7 @@ export function TopValueView({
               Mapa
             </button>
             <div>
-              <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
+              <h1 className="font-display flex items-center gap-2 text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
                 <Trophy className="h-5 w-5 text-[var(--accent-warm)]" />
                 Cartas más valiosas
               </h1>

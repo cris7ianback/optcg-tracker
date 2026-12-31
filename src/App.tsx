@@ -504,7 +504,7 @@ export default function App() {
       <article key={variantId} className="group flex flex-col">
         <div
           className={[
-            'relative rounded-xl transition-all duration-200',
+            'relative rounded-xl transition-all duration-200 group-hover:-translate-y-1',
             isFlashing ? 'ring-2 ring-[var(--accent)] scale-[1.02]' : '',
           ].join(' ')}
         >
@@ -517,7 +517,7 @@ export default function App() {
                 setSelectedDetail({ card, variantId });
               }
             }}
-            className="relative w-full text-left transition-transform duration-150 focus:outline-none active:scale-[0.97]"
+            className="ohara-card-shadow relative w-full rounded-xl text-left transition-transform duration-150 focus:outline-none active:scale-[0.97]"
           >
             <CardVisual card={card} variant={variant} owned={qty > 0} compact />
             {qty > 0 && (
@@ -577,12 +577,12 @@ export default function App() {
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-1">
+          <div className="flex shrink-0 items-center gap-0.5 rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] p-0.5 shadow-2xs">
             <button
               type="button"
               onClick={() => handleAdjustWithFeedback(variantId, language, -1)}
               disabled={qty === 0}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] disabled:opacity-30 sm:h-6 sm:w-6"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] disabled:opacity-30 sm:h-6 sm:w-6"
               aria-label={`Restar copia de ${card.name}`}
             >
               <Minus className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
@@ -590,7 +590,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleAdjustWithFeedback(variantId, language, 1)}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)] shadow-xs transition hover:opacity-90 sm:h-6 sm:w-6"
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)] shadow-2xs transition hover:opacity-90 sm:h-6 sm:w-6"
               aria-label={`Sumar copia de ${card.name}`}
             >
               <Plus className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
@@ -602,10 +602,10 @@ export default function App() {
   };
 
   return (
-    <div className="pb-safe min-h-screen bg-[var(--bg-app)] pb-24 text-[var(--text-primary)]">
+    <div className="ohara-ambient-bg pb-safe min-h-screen pb-24 text-[var(--text-primary)]">
       {/* Minimalist Top Bar */}
-      <header className="pt-safe sticky top-0 z-30 border-b border-[var(--border-soft)] bg-[var(--bg-header)] backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3">
+      <header className="pt-safe sticky top-0 z-30 border-b border-[var(--border-soft)]/80 bg-[var(--bg-header)] backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2.5 sm:py-3">
           <button
             type="button"
             onClick={() => {
@@ -617,11 +617,16 @@ export default function App() {
             <img
               src="./icon-192.png"
               alt="Biblioteca Ohara"
-              className="h-8 w-8 rounded-xl border border-[var(--border-soft)] object-cover shadow-xs"
+              className="h-8 w-8 rounded-xl border border-[var(--border-soft)] object-cover shadow-xs sm:h-9 sm:w-9"
             />
-            <span className="text-sm font-bold tracking-tight text-[var(--text-primary)]">
-              Biblioteca Ohara
-            </span>
+            <div className="leading-tight">
+              <span className="font-display block text-[15px] font-bold tracking-tight text-[var(--text-primary)] sm:text-base">
+                Biblioteca Ohara
+              </span>
+              <span className="hidden text-[10px] font-medium tracking-wide text-[var(--text-muted)] sm:block">
+                Archivo One Piece TCG
+              </span>
+            </div>
           </button>
 
           <div className="flex items-center gap-1.5">
@@ -743,86 +748,89 @@ export default function App() {
           /* VIEW 1: WORLD MAP OF EXPANSIONS + GLOBAL SEARCH */
           <div className="space-y-6">
             <div className="space-y-4">
-              <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+                  <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
                     Mapa de Expansiones
                   </h1>
                   <p className="mt-1 text-xs text-[var(--text-muted)]">
                     Elegí una isla o buscá cualquier carta en todo el catálogo ({language}).
                   </p>
                 </div>
-
-                {/* Minimalist Global Summary: Tengo vs Faltan vs Total */}
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs shadow-xs">
-                  <div>
-                    <p className="text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-                      Tengo
-                    </p>
-                    <p className="font-bold text-[var(--accent)]">
-                      {globalStats.unique.toLocaleString()}
-                      <span className="ml-1 font-normal text-[var(--text-muted)]">
-                        ({globalStats.copies.toLocaleString()} copias)
-                      </span>
-                    </p>
-                  </div>
-                  <div className="h-6 w-px bg-[var(--border-soft)]" />
-                  <div>
-                    <p className="text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-                      Faltan
-                    </p>
-                    <p className="font-bold text-[var(--text-secondary)]">
-                      {globalStats.total > 0 ? globalStats.missing.toLocaleString() : '—'}
-                    </p>
-                  </div>
-                  <div className="h-6 w-px bg-[var(--border-soft)]" />
-                  <div>
-                    <p className="text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-                      Total
-                    </p>
-                    <p className="font-bold text-[var(--text-primary)]">
-                      {globalStats.total > 0 ? globalStats.total.toLocaleString() : '—'}
-                      {globalStats.total > 0 && (
-                        <span className="ml-1.5 font-medium text-[var(--text-muted)]">
-                          {globalStats.pct}%
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                  <div className="h-6 w-px bg-[var(--border-soft)]" />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowTopValue(true);
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="group -my-1 -mr-1.5 rounded-xl px-2 py-1 text-left transition hover:bg-[var(--accent-warm-soft)]"
-                    title="Ver ranking de tus cartas más valiosas"
-                  >
-                    <p className="flex items-center gap-1 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase group-hover:text-[var(--accent-warm)]">
-                      <Trophy className="h-2.5 w-2.5 text-[var(--accent-warm)]" />
-                      Valor TCGPlayer
-                    </p>
-                    <p className="font-bold text-[var(--accent-warm)]">
-                      {globalStats.totalValueUsd > 0
-                        ? `${formatUsd(globalStats.totalValueUsd)} USD`
-                        : '$0.00'}
-                      <span className="ml-1 text-[10px] font-semibold opacity-75 group-hover:opacity-100">
-                        ↗
-                      </span>
-                    </p>
-                  </button>
-                </div>
               </div>
 
-              {globalStats.total > 0 && (
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-amber-500 transition-all duration-500"
-                    style={{ width: `${globalStats.pct}%` }}
-                  />
+              {/* 4-Tile Bento Stats Strip */}
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+                <div className="ohara-card-shadow rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-3">
+                  <p className="text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                    Tengo
+                  </p>
+                  <p className="tabular-nums mt-1 text-lg font-extrabold tracking-tight text-[var(--accent)]">
+                    {globalStats.unique.toLocaleString()}
+                  </p>
+                  <p className="tabular-nums text-[10px] text-[var(--text-muted)]">
+                    {globalStats.copies.toLocaleString()} copias totales
+                  </p>
                 </div>
-              )}
+
+                <div className="ohara-card-shadow rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-3">
+                  <p className="text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                    Faltan
+                  </p>
+                  <p className="tabular-nums mt-1 text-lg font-extrabold tracking-tight text-[var(--text-primary)]">
+                    {globalStats.total > 0 ? globalStats.missing.toLocaleString() : '—'}
+                  </p>
+                  <p className="tabular-nums text-[10px] text-[var(--text-muted)]">
+                    de {globalStats.total > 0 ? globalStats.total.toLocaleString() : '—'} cartas
+                  </p>
+                </div>
+
+                <div className="ohara-card-shadow rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                      Progreso
+                    </p>
+                    <span className="tabular-nums text-[10px] font-bold text-[var(--accent)]">
+                      {globalStats.total > 0 ? `${globalStats.pct}%` : '—'}
+                    </span>
+                  </div>
+                  <p className="tabular-nums mt-1 text-lg font-extrabold tracking-tight text-[var(--text-primary)]">
+                    {globalStats.total > 0 ? `${globalStats.pct}%` : '—'}
+                  </p>
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-amber-500 transition-all duration-500"
+                      style={{ width: `${globalStats.pct}%` }}
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowTopValue(true);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="ohara-card-shadow group rounded-2xl border border-amber-500/30 bg-gradient-to-br from-[var(--bg-surface)] to-[var(--accent-warm-soft)] px-3.5 py-3 text-left transition hover:-translate-y-0.5 hover:border-amber-500/55"
+                  title="Ver ranking de tus cartas más valiosas"
+                >
+                  <p className="flex items-center justify-between text-[10px] font-semibold tracking-wider text-[var(--accent-warm)] uppercase">
+                    <span className="inline-flex items-center gap-1">
+                      <Trophy className="h-3 w-3" />
+                      Valor TCGPlayer
+                    </span>
+                    <span className="text-[10px] transition-transform group-hover:translate-x-0.5">
+                      ↗
+                    </span>
+                  </p>
+                  <p className="tabular-nums mt-1 text-lg font-extrabold tracking-tight text-[var(--accent-warm)]">
+                    {globalStats.totalValueUsd > 0 ? formatUsd(globalStats.totalValueUsd) : '$0.00'}
+                  </p>
+                  <p className="text-[10px] font-medium text-[var(--text-muted)]">
+                    Ver top cartas valiosas
+                  </p>
+                </button>
+              </div>
 
               {/* Global Search Bar + Quick Resume Last Island */}
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
@@ -968,12 +976,12 @@ export default function App() {
                   <div className="ml-1">
                     <div className="flex items-center gap-2">
                       <span
-                        className="text-xs font-bold tracking-wide"
+                        className="rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-bold tracking-wide"
                         style={{ color: selectedSet.accentColor }}
                       >
                         {selectedSet.code}
                       </span>
-                      <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-xl">
+                      <h1 className="font-display text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
                         {selectedSet.name}
                       </h1>
                     </div>

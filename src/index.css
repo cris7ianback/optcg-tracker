@@ -59,8 +59,38 @@ html.dark {
     -webkit-tap-highlight-color: transparent;
     background-color: var(--bg-app);
     color: var(--text-primary);
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     transition: background-color 0.2s ease, color 0.2s ease;
   }
+}
+
+.font-display {
+  font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+  font-optical-sizing: auto;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.ohara-ambient-bg {
+  background-color: var(--bg-app);
+  background-image:
+    radial-gradient(ellipse 80% 45% at 15% -10%, var(--accent-soft), transparent 60%),
+    radial-gradient(ellipse 65% 40% at 90% -5%, var(--accent-warm-soft), transparent 55%);
+}
+
+.ohara-card-shadow {
+  box-shadow:
+    0 1px 2px rgba(28, 25, 23, 0.05),
+    0 6px 18px -6px rgba(28, 25, 23, 0.08);
+}
+
+html.dark .ohara-card-shadow {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 10px 24px -8px rgba(0, 0, 0, 0.55);
 }
 
 .pt-safe {
