@@ -655,10 +655,10 @@ export default function App() {
   };
 
   return (
-    <div className="ohara-ambient-bg pb-safe min-h-screen pb-24 text-[var(--text-primary)]">
+    <div className="ohara-ambient-bg pb-safe px-safe min-h-[100dvh] pb-24 text-[var(--text-primary)]">
       {/* Minimalist Top Bar */}
       <header className="pt-safe sticky top-0 z-30 border-b border-[var(--border-soft)]/80 bg-[var(--bg-header)] backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2.5 sm:py-3">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:px-4 sm:py-3">
           <button
             type="button"
             onClick={() => {
@@ -666,15 +666,15 @@ export default function App() {
               setSelectedSet(null);
               setShowTopValue(false);
             }}
-            className="flex items-center gap-2.5 text-left transition hover:opacity-85"
+            className="flex min-w-0 items-center gap-2 text-left transition hover:opacity-85 sm:gap-2.5"
           >
             <img
               src="./icon-192.png"
               alt="Biblioteca Ohara"
-              className="h-8 w-8 rounded-xl border border-[var(--border-soft)] object-cover shadow-xs sm:h-9 sm:w-9"
+              className="h-8 w-8 shrink-0 rounded-xl border border-[var(--border-soft)] object-cover shadow-xs sm:h-9 sm:w-9"
             />
-            <div className="leading-tight">
-              <span className="font-display block text-[15px] font-bold tracking-tight text-[var(--text-primary)] sm:text-base">
+            <div className="min-w-0 leading-tight">
+              <span className="font-display block truncate text-[14px] font-bold tracking-tight text-[var(--text-primary)] sm:text-base">
                 Biblioteca Ohara
               </span>
               <span className="hidden text-[10px] font-medium tracking-wide text-[var(--text-muted)] sm:block">
@@ -683,12 +683,12 @@ export default function App() {
             </div>
           </button>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
             {/* Card Scanner button */}
             <button
               type="button"
               onClick={() => setScannerOpen(true)}
-              className="ohara-tactile inline-flex h-8 items-center gap-1.5 rounded-full border-[var(--border-soft)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-semibold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              className="ohara-tactile inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full border-[var(--border-soft)] bg-[var(--bg-surface)] text-[11px] font-semibold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] sm:w-auto sm:px-2.5"
               title="Escanear carta con cámara"
               aria-label="Escanear carta con cámara"
             >
@@ -714,7 +714,7 @@ export default function App() {
                   key={lang}
                   type="button"
                   onClick={() => setLanguage(lang)}
-                  className={`rounded-full px-2.5 py-1 transition ${
+                  className={`rounded-full px-2 py-1 transition sm:px-2.5 ${
                     language === lang
                       ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -725,11 +725,11 @@ export default function App() {
               ))}
             </div>
 
-            {/* Backup / Import */}
+            {/* Backup / Import (desktop header; mobile has quick actions at bottom of map) */}
             <button
               type="button"
               onClick={handleExport}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+              className="hidden h-8 w-8 items-center justify-center rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:inline-flex"
               title="Exportar backup JSON"
               aria-label="Exportar backup JSON"
             >
@@ -738,7 +738,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+              className="hidden h-8 w-8 items-center justify-center rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:inline-flex"
               title="Importar backup JSON"
               aria-label="Importar backup JSON"
             >
@@ -1008,15 +1008,37 @@ export default function App() {
                 )}
               </section>
             ) : (
-              <WorldMap
-                sets={sets}
-                setTotals={setTotals}
-                setCovers={setCovers}
-                loadingSets={loadingSets}
-                language={language}
-                collection={collection}
-                onSelectSet={handleSelectSet}
-              />
+              <>
+                <WorldMap
+                  sets={sets}
+                  setTotals={setTotals}
+                  setCovers={setCovers}
+                  loadingSets={loadingSets}
+                  language={language}
+                  collection={collection}
+                  onSelectSet={handleSelectSet}
+                />
+
+                {/* Compact Backup / Import actions on mobile so top header stays roomy on iPhone */}
+                <div className="flex items-center justify-center gap-2 pt-2 sm:hidden">
+                  <button
+                    type="button"
+                    onClick={handleExport}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-2 text-[11px] font-semibold text-[var(--text-secondary)] shadow-2xs"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Exportar backup
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-2 text-[11px] font-semibold text-[var(--text-secondary)] shadow-2xs"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    Importar backup
+                  </button>
+                </div>
+              </>
             )}
           </div>
         ) : (

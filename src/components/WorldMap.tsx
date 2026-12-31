@@ -16,10 +16,10 @@ interface WorldMapProps {
   onSelectSet: (set: CardSet) => void;
 }
 
-const TABS: Array<{ id: SeaTab; label: string; subtitle: string }> = [
-  { id: 'booster', label: 'Grand Line', subtitle: 'Boosters (OP)' },
-  { id: 'special', label: 'Islas Especiales', subtitle: 'EB · PRB · PROMO' },
-  { id: 'starter', label: 'Puertos Iniciales', subtitle: 'Starter Decks (ST)' },
+const TABS: Array<{ id: SeaTab; label: string; shortLabel: string; subtitle: string }> = [
+  { id: 'booster', label: 'Grand Line', shortLabel: 'Grand Line', subtitle: 'Boosters (OP)' },
+  { id: 'special', label: 'Islas Especiales', shortLabel: 'Especiales', subtitle: 'EB · PRB · PROMO · PRIZE' },
+  { id: 'starter', label: 'Puertos Iniciales', shortLabel: 'Starters', subtitle: 'Starter Decks (ST)' },
 ];
 
 interface MapPoint {
@@ -159,8 +159,8 @@ export function WorldMap({
   return (
     <section className="space-y-5">
       {/* Minimalist Sea Selector */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-1 shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="grid w-full grid-cols-3 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-1 shadow-2xs sm:inline-flex sm:w-auto sm:rounded-full">
           {TABS.map((tab) => {
             const active = activeSea === tab.id;
             const count = seaCounts[tab.id];
@@ -170,16 +170,17 @@ export function WorldMap({
                 type="button"
                 onClick={() => setActiveSea(tab.id)}
                 className={[
-                  'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all sm:px-4',
+                  'inline-flex items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition-all sm:gap-1.5 sm:rounded-full sm:px-4 sm:text-xs',
                   active
                     ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs ring-1 ring-[var(--border-soft)]/70'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]',
                 ].join(' ')}
               >
-                <span>{tab.label}</span>
+                <span className="truncate sm:hidden">{tab.shortLabel}</span>
+                <span className="hidden sm:inline">{tab.label}</span>
                 {count > 0 && (
                   <span
-                    className={`tabular-nums rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                    className={`tabular-nums shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
                       active
                         ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                         : 'bg-[var(--bg-pill)] text-[var(--text-muted)]'
@@ -193,7 +194,7 @@ export function WorldMap({
           })}
         </div>
 
-        <p className="text-xs font-medium text-[var(--text-muted)]">
+        <p className="hidden text-xs font-medium text-[var(--text-muted)] sm:block">
           {TABS.find((t) => t.id === activeSea)?.subtitle}
         </p>
       </div>
