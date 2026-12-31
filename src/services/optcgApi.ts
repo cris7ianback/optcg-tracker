@@ -1,4 +1,5 @@
 import { CARD_CATALOG, CARD_SETS } from '../data/catalog';
+import { makePrizeVariantId } from './priceService';
 import type {
   CardColor,
   CardItem,
@@ -16,10 +17,10 @@ import type {
 // Served via jsDelivr global edge CDN for fast JSON loads
 const PUNK_CDN_ROOT = 'https://cdn.jsdelivr.net/gh/buhbbl/punk-records@main';
 
-const SETS_CACHE_PREFIX = 'punk_sets_v3_';
+const SETS_CACHE_PREFIX = 'punk_sets_v4_';
 const SET_CARDS_CACHE_PREFIX = 'punk_cards_v4_';
-const SET_TOTALS_PREFIX = 'punk_set_totals_v3_';
-const SET_COVERS_PREFIX = 'punk_set_covers_v1_';
+const SET_TOTALS_PREFIX = 'punk_set_totals_v4_';
+const SET_COVERS_PREFIX = 'punk_set_covers_v2_';
 const CACHE_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
 
 function langFolder(language: CardLanguage): 'english' | 'japanese' {
@@ -116,6 +117,9 @@ export function getStoredSetCovers(language: CardLanguage = 'EN'): Record<string
 }
 
 export function getFallbackSetCoverUrl(set: CardSet, language: CardLanguage = 'EN'): string {
+  if (set.id === 'PRIZE' || set.id === 'OTHER' || set.id === 'FAMILY') {
+    return toBandaiProxyUrl(undefined, 'P-001', language, 160);
+  }
   const cardId = set.id === 'P' ? 'P-001' : `${set.id}-001`;
   return toBandaiProxyUrl(undefined, cardId, language, 160);
 }
@@ -147,7 +151,8 @@ function toTitleCase(input: string): string {
 function detectSeries(code: string, prefix?: string | null): SetSeries {
   const upper = code.toUpperCase();
   const pref = (prefix ?? '').toUpperCase();
-  if (upper === 'PROMO' || upper === 'P') return 'Promo';
+  if (upper === 'PROMO' || upper === 'P' || upper === 'OTHER' || upper === 'PRIZE') return 'Promo';
+  if (upper === 'FAMILY') return 'Starter Deck';
   if (upper.startsWith('EB') || pref.includes('EXTRA BOOSTER')) return 'Extra Booster';
   if (upper.startsWith('PRB') || pref.includes('PREMIUM BOOSTER')) return 'Premium Booster';
   if (upper.startsWith('ST') || pref.includes('STARTER DECK')) return 'Starter Deck';
@@ -155,7 +160,11 @@ function detectSeries(code: string, prefix?: string | null): SetSeries {
 }
 
 function naturalSetSortKey(code: string): number {
-  if (code.toUpperCase() === 'PROMO') return 9999;
+  const upper = code.toUpperCase();
+  if (upper === 'OTHER') return 9997;
+  if (upper === 'PROMO') return 9998;
+  if (upper === 'PRIZE') return 9999;
+  if (upper === 'FAMILY') return 9996;
   const match = code.match(/(\d+)/);
   return match ? parseInt(match[1], 10) : 999;
 }
@@ -263,11 +272,30 @@ export async function fetchAllSets(language: CardLanguage = 'EN'): Promise<CardS
         rawTitle.toLowerCase().includes('promotion card') ||
         rawTitle.includes('プロモーションカード') ||
         pack.id.endsWith('901');
+      const isOtherProductPack =
+        rawTitle.toLowerCase().includes('other product') ||
+        rawTitle.includes('限定商品収録カード') ||
+        pack.id.endsWith('801');
+      const isFamilyDeckPack =
+        rawTitle.includes('ファミリーデッキセット') || pack.id.endsWith('701');
 
-      const label = isPromoPack ? 'PROMO' : pack.title_parts?.label?.trim();
+      // Extract label from title_parts.label OR Japanese brackets 【OP-01】 / 【ST-01】
+      const bracketMatch = rawTitle.match(/【([^】]+)】/);
+      const label = isPromoPack
+        ? 'PROMO'
+        : isOtherProductPack
+        ? 'OTHER'
+        : isFamilyDeckPack
+        ? 'FAMILY'
+        : pack.title_parts?.label?.trim() || bracketMatch?.[1]?.trim();
+
       const title = isPromoPack
         ? 'Promotion Cards'
-        : pack.title_parts?.title?.trim() || rawTitle;
+        : isOtherProductPack
+        ? 'Otros Productos y Colecciones'
+        : isFamilyDeckPack
+        ? 'Family Deck Set'
+        : (pack.title_parts?.title?.trim() || rawTitle).replace(/【[^】]+】/g, '').trim();
 
       if (!label) continue;
 
@@ -278,6 +306,10 @@ export async function fetchAllSets(language: CardLanguage = 'EN'): Promise<CardS
           : code;
       const id = isPromoPack
         ? 'P'
+        : isOtherProductPack
+        ? 'OTHER'
+        : isFamilyDeckPack
+        ? 'FAMILY'
         : primaryCode.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
       const series = detectSeries(code, pack.title_parts?.prefix);
 
@@ -287,10 +319,29 @@ export async function fetchAllSets(language: CardLanguage = 'EN'): Promise<CardS
         name: toTitleCase(title),
         series,
         releaseDate: '',
-        accentColor: isPromoPack ? '#38bdf8' : getAccentForCode(code, idx++),
+        accentColor: isPromoPack
+          ? '#38bdf8'
+          : isOtherProductPack
+          ? '#a855f7'
+          : getAccentForCode(code, idx++),
         tagline: rawTitle,
         packId: pack.id,
         apiKind: series === 'Starter Deck' ? 'deck' : 'set',
+      });
+    }
+
+    // Add dedicated Tournament & Prize Promos island (Winner, Championship, Judge, Event Packs, etc.)
+    if (language === 'EN' && !parsed.some((s) => s.id === 'PRIZE')) {
+      parsed.push({
+        id: 'PRIZE',
+        code: 'PRIZE',
+        name: 'Torneos, Premios y Eventos',
+        series: 'Promo',
+        releaseDate: '',
+        accentColor: '#f59e0b',
+        tagline: 'Championship · Winner · Judge · Tournament · Event Packs · Pre-Release',
+        packId: 'optcgapi_promos',
+        apiKind: 'set',
       });
     }
 
@@ -570,10 +621,17 @@ export async function findCardVariantsByIds(
     }
 
     const results: FlattenedVariant[] = [];
+    const missingPrizeIds: string[] = [];
 
     for (const requestedId of variantIds) {
-      const found = upperLookup.get(requestedId.trim().toUpperCase());
-      if (!found) continue;
+      const upper = requestedId.trim().toUpperCase();
+      const found = upperLookup.get(upper);
+      if (!found) {
+        if (upper.startsWith('PRIZE-')) {
+          missingPrizeIds.push(upper);
+        }
+        continue;
+      }
 
       const { fullId, raw } = found;
       const cardNumber = fullId.replace(/_(p|r)\d+$/i, '');
@@ -614,6 +672,27 @@ export async function findCardVariantsByIds(
       results.push({ variantId: fullId, card, variant });
     }
 
+    // Also resolve any Tournament / Prize cards owned by the user (e.g. for Top Valor)
+    if (missingPrizeIds.length > 0 && language === 'EN') {
+      const prizeSet = sets.find((s) => s.id === 'PRIZE');
+      if (prizeSet) {
+        const prizeCards = await fetchSetCards(prizeSet, language);
+        const prizeById = new Map<string, FlattenedVariant>();
+        for (const fv of flattenCards(prizeCards)) {
+          prizeById.set(fv.variantId.toUpperCase(), fv);
+        }
+        const byOrder = new Map<string, FlattenedVariant>();
+        for (const r of results) byOrder.set(r.variantId.toUpperCase(), r);
+        for (const pid of missingPrizeIds) {
+          const hit = prizeById.get(pid);
+          if (hit) byOrder.set(pid, hit);
+        }
+        return variantIds
+          .map((id) => byOrder.get(id.trim().toUpperCase()))
+          .filter((item): item is FlattenedVariant => Boolean(item));
+      }
+    }
+
     return results;
   } catch {
     return [];
@@ -622,6 +701,95 @@ export async function findCardVariantsByIds(
 
 function baseIdFromFull(fullId: string): string {
   return fullId.replace(/_(p|r)\d+$/i, '');
+}
+
+interface OptcgApiPromoRow {
+  card_name?: string | null;
+  card_text?: string | null;
+  rarity?: string | null;
+  card_set_id?: string | null;
+  card_color?: string | null;
+  card_type?: string | null;
+  life?: string | number | null;
+  card_cost?: string | number | null;
+  card_power?: string | number | null;
+  sub_types?: string | null;
+  counter_amount?: number | null;
+  attribute?: string | null;
+  card_image_id?: string | null;
+  card_image?: string | null;
+}
+
+async function fetchPrizeCards(language: CardLanguage): Promise<CardItem[]> {
+  const res = await fetch('https://optcgapi.com/api/allPromos/');
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const rows: OptcgApiPromoRow[] = await res.json();
+
+  const seenIds = new Set<string>();
+  const cards: CardItem[] = [];
+
+  for (const row of rows) {
+    const rawName = (row.card_name ?? '').trim();
+    const cardNumber = (row.card_set_id || row.card_image_id || 'PROMO').trim().toUpperCase();
+    if (!rawName) continue;
+
+    const variantId = makePrizeVariantId(cardNumber, rawName);
+    if (seenIds.has(variantId)) continue;
+    seenIds.add(variantId);
+
+    // Extract event / prize source from parentheses (e.g. "Judge Pack Vol. 5", "Store Championship Winner")
+    const parenMatch = rawName.match(/\(([^)]+)\)\s*$/);
+    const eventLabel = parenMatch ? parenMatch[1].trim() : 'Tournament / Event Promo';
+    const isSpecialPrize = /winner|champion|finalist|top|judge|serial|treasure|gold|silver|gift|anniversary/i.test(
+      rawName
+    );
+
+    const rawImg = row.card_image?.trim();
+    const proxiedImg = rawImg
+      ? `https://wsrv.nl/?url=${encodeURIComponent(rawImg.replace(/^https?:\/\//i, ''))}&w=280&q=74&il&output=webp`
+      : toBandaiProxyUrl(undefined, cardNumber, language);
+
+    const cardType = parseCardType(row.card_type);
+    const rarity: Rarity = row.rarity?.toUpperCase() === 'PR' ? 'P' : parseRarity(row.rarity);
+    const rawColors = (row.card_color ?? '')
+      .split(/[\s/,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const parsedCost = row.card_cost != null ? parseInt(String(row.card_cost), 10) : NaN;
+    const parsedLife = row.life != null ? parseInt(String(row.life), 10) : NaN;
+    const parsedPower = row.card_power != null ? parseInt(String(row.card_power), 10) : NaN;
+
+    const variant: CardVariant = {
+      id: variantId,
+      variantType: isSpecialPrize ? 'SP' : 'Parallel',
+      label: eventLabel,
+      isAltArt: true,
+      imageUrl: proxiedImg,
+      fallbackImageUrl: rawImg || undefined,
+    };
+
+    cards.push({
+      id: variantId,
+      setId: 'PRIZE',
+      cardNumber,
+      name: rawName,
+      cardType,
+      colors: parseColors(rawColors),
+      rarity,
+      cost: cardType === 'Leader' || Number.isNaN(parsedCost) ? undefined : parsedCost,
+      life: cardType === 'Leader' && !Number.isNaN(parsedLife) ? parsedLife : undefined,
+      power: Number.isNaN(parsedPower) ? undefined : parsedPower,
+      counter: typeof row.counter_amount === 'number' && row.counter_amount > 0 ? row.counter_amount : undefined,
+      attribute: row.attribute ?? undefined,
+      traits: row.sub_types ? row.sub_types.split(/\s+/).filter(Boolean) : [],
+      effect: row.card_text?.trim() || 'Carta promocional / premio de evento.',
+      variants: [variant],
+    });
+  }
+
+  cards.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  return cards;
 }
 
 export async function fetchSetCards(
@@ -642,6 +810,16 @@ export async function fetchSetCards(
   }
 
   try {
+    if (set.id === 'PRIZE') {
+      const prizeCards = await fetchPrizeCards(language);
+      if (prizeCards.length > 0) {
+        saveSetTotal(set.id, prizeCards.length, language);
+        memorySetCards.set(memKey, prizeCards);
+        writeCache(cacheKey, prizeCards);
+        return prizeCards;
+      }
+    }
+
     if (!set.packId) throw new Error('Missing packId');
     const res = await fetch(`${langBaseUrl(language)}/data/${set.packId}.json`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
