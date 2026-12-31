@@ -4,7 +4,7 @@ import type { CardLanguage, FlattenedVariant } from '../types/tcg';
 export const PUBLIC_APP_URL = 'https://cris7ianback.github.io/optcg-tracker/';
 const SHARE_NAME_KEY = 'ohara_share_nickname_v1';
 
-export type ShareListType = 'missing' | 'wishlist';
+export type ShareListType = 'missing' | 'wishlist' | 'duplicates';
 
 export interface SharePayload {
   type: ShareListType;
@@ -17,7 +17,7 @@ export interface SharePayload {
 
 interface CompactShareData {
   v: 1;
-  t: 'm' | 'w';
+  t: 'm' | 'w' | 'd';
   l: CardLanguage;
   s?: string;
   n?: string;
@@ -121,7 +121,7 @@ function fromBase64Url(b64url: string): string {
 export function buildShareUrl(payload: SharePayload): string {
   const compact: CompactShareData = {
     v: 1,
-    t: payload.type === 'wishlist' ? 'w' : 'm',
+    t: payload.type === 'wishlist' ? 'w' : payload.type === 'duplicates' ? 'd' : 'm',
     l: payload.language,
     c: compressIds(payload.ids),
   };
@@ -148,7 +148,7 @@ export function parseShareHash(hash: string): SharePayload | null {
     if (ids.length === 0) return null;
 
     return {
-      type: parsed.t === 'w' ? 'wishlist' : 'missing',
+      type: parsed.t === 'w' ? 'wishlist' : parsed.t === 'd' ? 'duplicates' : 'missing',
       language: parsed.l === 'JP' ? 'JP' : 'EN',
       setCode: parsed.s,
       setName: parsed.n,

@@ -64,6 +64,7 @@ export interface UseCollectionResult {
   setQuantity: (variantId: string, language: CardLanguage, nextQty: number) => Promise<void>;
   adjustQuantity: (variantId: string, language: CardLanguage, delta: number) => Promise<void>;
   bulkSetMinimumOne: (variantIds: string[], language: CardLanguage) => Promise<number>;
+  bulkAddCopies: (variantIds: string[], language: CardLanguage) => Promise<void>;
   isWishlisted: (variantId: string, language: CardLanguage) => boolean;
   toggleWishlist: (variantId: string, language: CardLanguage) => void;
   exportJson: () => string;
@@ -318,6 +319,62 @@ export function useCollection(): UseCollectionResult {
     [collection, user]
   );
 
+  const bulkAddCopies = useCallback(
+    async (variantIds: string[], language: CardLanguage): Promise<void> => {
+      if (variantIds.length === 0) return;
+
+      // Aggregate counts in case the same card was pulled multiple times in one pack/box
+      const deltas = new Map<string, number>();
+      for (const id of variantIds) {
+        deltas.set(id, (deltas.get(id) ?? 0) + 1);
+      }
+
+      const updatedRows: Array<{
+        user_id: string;
+        variant_id: string;
+        language: CardLanguage;
+        quantity: number;
+      }> = [];
+
+      setCollection((prev) => {
+        const next = { ...prev };
+        for (const [id, add] of deltas.entries()) {
+          const key = makeCollectionKey(id, language);
+          const nextQty = (next[key] ?? 0) + add;
+          next[key] = nextQty;
+          if (user) {
+            updatedRows.push({
+              user_id: user.id,
+              variant_id: id,
+              language,
+              quantity: nextQty,
+            });
+          }
+        }
+        saveLocalCollection(next);
+        return next;
+      });
+
+      if (supabase && user && updatedRows.length > 0) {
+        setSyncStatus('syncing');
+        for (let i = 0; i < updatedRows.length; i += 500) {
+          const chunk = updatedRows.slice(i, i + 500);
+          const { error } = await supabase
+            .from('user_collection')
+            .upsert(chunk, { onConflict: 'user_id,variant_id,language' });
+          if (error) {
+            setSyncStatus('error');
+            setSyncMessage(error.message);
+            return;
+          }
+        }
+        setSyncStatus('synced');
+        setSyncMessage(null);
+      }
+    },
+    [user]
+  );
+
   const isWishlisted = useCallback(
     (variantId: string, language: CardLanguage): boolean => {
       return Boolean(wishlist[makeCollectionKey(variantId, language)]);
@@ -410,6 +467,7 @@ export function useCollection(): UseCollectionResult {
     setQuantity,
     adjustQuantity,
     bulkSetMinimumOne,
+    bulkAddCopies,
     isWishlisted,
     toggleWishlist,
     exportJson,

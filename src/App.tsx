@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUp,
+  BarChart3,
+  BookOpen,
   CheckCheck,
   ChevronLeft,
   ChevronRight,
@@ -10,10 +12,13 @@ import {
   Download,
   History,
   Info,
+  LayoutGrid,
   Loader2,
   Minus,
   Moon,
+  PackageOpen,
   Plus,
+  Repeat2,
   ScanLine,
   Search,
   Share2,
@@ -30,8 +35,10 @@ import { AuthModal } from './components/AuthModal';
 import { CardDetailModal } from './components/CardDetailModal';
 import { CardScannerModal } from './components/CardScannerModal';
 import { CardVisual } from './components/CardVisual';
+import { PackOpenerModal } from './components/PackOpenerModal';
 import { SharedListView } from './components/SharedListView';
 import { ShareModal } from './components/ShareModal';
+import { StatsView } from './components/StatsView';
 import { TopValueView } from './components/TopValueView';
 import { WorldMap } from './components/WorldMap';
 import {
@@ -98,6 +105,7 @@ export default function App() {
     getQuantity,
     adjustQuantity,
     bulkSetMinimumOne,
+    bulkAddCopies,
     isWishlisted,
     toggleWishlist,
     exportJson,
@@ -121,6 +129,10 @@ export default function App() {
   // Selected expansion view
   const [selectedSet, setSelectedSet] = useState<CardSet | null>(null);
   const [showTopValue, setShowTopValue] = useState(false);
+  const [showStats, setShowStats] = useState(false);
+  const [packOpenerOpen, setPackOpenerOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<'grid' | 'binder'>('grid');
+  const [binderPage, setBinderPage] = useState(0);
   const [setCards, setSetCards] = useState<CardItem[]>([]);
   const [loadingCards, setLoadingCards] = useState(false);
 
@@ -149,6 +161,7 @@ export default function App() {
     items: FlattenedVariant[];
   } | null>(null);
   const [loadingShareWishlist, setLoadingShareWishlist] = useState(false);
+  const [loadingShareTrade, setLoadingShareTrade] = useState(false);
   const [confirmMarkIds, setConfirmMarkIds] = useState<string[] | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -472,6 +485,35 @@ export default function App() {
       .map((key) => key.slice(0, -suffix.length));
   }, [wishlist, language]);
 
+  const duplicateIdsForLang = useMemo(() => {
+    const suffix = `::${language}`;
+    return Object.entries(collection)
+      .filter(([key, qty]) => qty > 1 && key.endsWith(suffix))
+      .map(([key]) => key.slice(0, -suffix.length));
+  }, [collection, language]);
+
+  const handleOpenShareTrade = async () => {
+    if (duplicateIdsForLang.length === 0) return;
+    setLoadingShareTrade(true);
+    try {
+      const resolved = await findCardVariantsByIds(
+        duplicateIdsForLang.slice(0, 150),
+        language,
+        sets
+      );
+      if (resolved.length === 0) {
+        showToast('No se pudieron cargar las cartas repetidas');
+        return;
+      }
+      setShareModalData({
+        type: 'duplicates',
+        items: resolved,
+      });
+    } finally {
+      setLoadingShareTrade(false);
+    }
+  };
+
   const handleOpenShareWishlist = async () => {
     if (wishlistIdsForLang.length === 0) return;
     setLoadingShareWishlist(true);
@@ -497,11 +539,27 @@ export default function App() {
     }
   };
 
+  // Reset binder page when filters change
+  useEffect(() => {
+    setBinderPage(0);
+  }, [search, color, rarity, variantType, ownership, setMode, selectedSet]);
+
+  const binderTotalPages = Math.max(1, Math.ceil(filteredVariants.length / 9));
+  const binderSlots = useMemo(() => {
+    const start = binderPage * 9;
+    const slice = filteredVariants.slice(start, start + 9);
+    const slots: Array<FlattenedVariant | null> = [...slice];
+    while (slots.length < 9) slots.push(null);
+    return slots;
+  }, [filteredVariants, binderPage]);
+
   const activeFilterCount =
     (color !== 'ALL' ? 1 : 0) + (rarity !== 'ALL' ? 1 : 0) + (variantType !== 'ALL' ? 1 : 0);
 
   const handleSelectSet = (set: CardSet) => {
     setShowTopValue(false);
+    setShowStats(false);
+    setBinderPage(0);
     setSelectedSet(set);
     setLastSetId(set.id);
     try {
@@ -665,6 +723,7 @@ export default function App() {
               handleExitSharedList();
               setSelectedSet(null);
               setShowTopValue(false);
+              setShowStats(false);
             }}
             className="flex min-w-0 items-center gap-2 text-left transition hover:opacity-85 sm:gap-2.5"
           >
@@ -794,6 +853,17 @@ export default function App() {
             onExit={handleExitSharedList}
             onOpenDetail={(card, variantId) => setSelectedDetail({ card, variantId })}
           />
+        ) : !selectedSet && showStats ? (
+          /* VIEW 0B: COLLECTOR STATS & ACHIEVEMENTS */
+          <StatsView
+            collection={collection}
+            language={language}
+            sets={sets}
+            setTotals={setTotals}
+            totalValueUsd={globalStats.totalValueUsd}
+            onBack={() => setShowStats(false)}
+            onSelectSet={handleSelectSet}
+          />
         ) : !selectedSet && showTopValue ? (
           /* VIEW 0: TOP VALUE / MOST EXPENSIVE CARDS */
           <TopValueView
@@ -859,13 +929,21 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="ohara-tactile rounded-2xl border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowStats(true);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="ohara-tactile group rounded-2xl border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-3 text-left"
+                  title="Ver estadísticas por color, rareza y logros"
+                >
                   <div className="flex items-center justify-between">
-                    <p className="text-[10px] font-bold tracking-wider text-[var(--text-muted)] uppercase">
+                    <p className="text-[10px] font-bold tracking-wider text-[var(--text-muted)] uppercase group-hover:text-[var(--accent)]">
                       Progreso
                     </p>
                     <span className="tabular-nums text-[10px] font-bold text-[var(--accent)]">
-                      {globalStats.total > 0 ? `${globalStats.pct}%` : '—'}
+                      Logros ↗
                     </span>
                   </div>
                   <p className="tabular-nums mt-1 text-lg font-extrabold tracking-tight text-[var(--text-primary)]">
@@ -877,7 +955,7 @@ export default function App() {
                       style={{ width: `${globalStats.pct}%` }}
                     />
                   </div>
-                </div>
+                </button>
 
                 <button
                   type="button"
@@ -938,18 +1016,58 @@ export default function App() {
                         setShowTopValue(true);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
-                      className="ohara-tactile-warm inline-flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded-full border-amber-500/40 bg-[var(--accent-warm-soft)] px-4 py-2.5 text-xs font-bold text-[var(--accent-warm)] sm:flex-initial"
+                      className="ohara-tactile-warm inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border-amber-500/40 bg-[var(--accent-warm-soft)] px-3.5 py-2 text-xs font-bold text-[var(--accent-warm)]"
                     >
                       <Trophy className="h-3.5 w-3.5" />
                       <span>Top Valor</span>
                     </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setPackOpenerOpen(true)}
+                      className="ohara-tactile inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-bold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                      title="Abrir sobre o caja y sumar las cartas con su valor"
+                    >
+                      <PackageOpen className="h-3.5 w-3.5 text-[var(--accent-warm)]" />
+                      <span>Abrir sobre</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowStats(true);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="ohara-tactile inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-bold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                      title="Ver estadísticas por color, rareza y logros"
+                    >
+                      <BarChart3 className="h-3.5 w-3.5 text-[var(--accent)]" />
+                      <span>Logros</span>
+                    </button>
+
+                    {duplicateIdsForLang.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={loadingShareTrade}
+                        onClick={handleOpenShareTrade}
+                        className="ohara-tactile inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-bold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                        title="Generar link para compartir tus cartas repetidas (>1) para cambio o venta"
+                      >
+                        {loadingShareTrade ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Repeat2 className="h-3.5 w-3.5 text-[var(--accent)]" />
+                        )}
+                        <span>Trade ({duplicateIdsForLang.length})</span>
+                      </button>
+                    )}
 
                     {wishlistIdsForLang.length > 0 && (
                       <button
                         type="button"
                         disabled={loadingShareWishlist}
                         onClick={handleOpenShareWishlist}
-                        className="ohara-tactile inline-flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded-full border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-bold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] sm:flex-initial"
+                        className="ohara-tactile inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-bold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
                         title="Generar link para compartir tus cartas buscadas (★)"
                       >
                         {loadingShareWishlist ? (
@@ -965,10 +1083,10 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => handleSelectSet(lastVisitedSet)}
-                        className="ohara-tactile inline-flex flex-1 shrink-0 items-center justify-center gap-2 rounded-full border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-bold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--text-primary)] sm:flex-initial"
+                        className="ohara-tactile inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-bold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
                       >
                         <History className="h-3.5 w-3.5 text-[var(--accent)]" />
-                        <span>Continuar {lastVisitedSet.code}</span>
+                        <span>{lastVisitedSet.code}</span>
                       </button>
                     )}
                   </div>
@@ -1218,10 +1336,71 @@ export default function App() {
                     Rápido
                   </button>
 
-                  {/* Share missing cards of this expansion */}
+                  {/* View Mode: Grid vs 3x3 Binder */}
+                  <div className="flex rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('grid')}
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition ${
+                        viewMode === 'grid'
+                          ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      }`}
+                      title="Vista de grilla"
+                    >
+                      <LayoutGrid className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Grilla</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setViewMode('binder');
+                        setBinderPage(0);
+                      }}
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition ${
+                        viewMode === 'binder'
+                          ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      }`}
+                      title="Vista carpeta 3×3 (9 cartas por hoja)"
+                    >
+                      <BookOpen className="h-3.5 w-3.5" />
+                      <span>Carpeta 3×3</span>
+                    </button>
+                  </div>
+
+                  {/* Open Pack for this expansion */}
+                  <button
+                    type="button"
+                    onClick={() => setPackOpenerOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-[var(--accent-warm-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-warm)] transition hover:border-amber-500/60"
+                    title="Registrar cartas de un sobre o caja de esta edición"
+                  >
+                    <PackageOpen className="h-3.5 w-3.5" />
+                    Abrir sobre
+                  </button>
+
+                  {/* Share missing OR duplicates (when viewing Repetidas) */}
                   <button
                     type="button"
                     onClick={() => {
+                      if (ownership === 'duplicates') {
+                        const dupItems = allVariantsInSet.filter((item) => {
+                          if (setMode === 'base' && item.variant.isAltArt) return false;
+                          return getQuantity(item.variantId, language) > 1;
+                        });
+                        if (dupItems.length === 0) {
+                          showToast('No tenés repetidas en esta edición');
+                          return;
+                        }
+                        setShareModalData({
+                          type: 'duplicates',
+                          setCode: selectedSet.code,
+                          setName: selectedSet.name,
+                          items: dupItems,
+                        });
+                        return;
+                      }
                       const missingItems = allVariantsInSet.filter((item) => {
                         if (setMode === 'base' && item.variant.isAltArt) return false;
                         return getQuantity(item.variantId, language) === 0;
@@ -1238,10 +1417,14 @@ export default function App() {
                       });
                     }}
                     className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
-                    title="Generar link para compartir las cartas que te faltan de esta edición"
+                    title={
+                      ownership === 'duplicates'
+                        ? 'Compartir tus repetidas (>1) de esta edición para cambio'
+                        : 'Generar link para compartir las cartas que te faltan de esta edición'
+                    }
                   >
                     <Share2 className="h-3.5 w-3.5" />
-                    Compartir faltantes
+                    {ownership === 'duplicates' ? 'Compartir repetidas' : 'Compartir faltantes'}
                   </button>
 
                   {/* Mark all visible missing cards as owned (qty=1) */}
@@ -1405,16 +1588,81 @@ export default function App() {
               </div>
             ) : (
               <>
-                <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                  {visibleVariants.map((item) => renderCardTile(item, false))}
-                </section>
-                {visibleCount < filteredVariants.length && (
-                  <div
-                    ref={loadMoreRef}
-                    className="flex items-center justify-center py-8 text-xs text-[var(--text-muted)]"
-                  >
-                    Cargando más cartas ({visibleCount} de {filteredVariants.length})...
-                  </div>
+                {viewMode === 'binder' ? (
+                  /* 3×3 Physical Binder Page View */
+                  <section className="space-y-4">
+                    <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-2.5 shadow-2xs">
+                      <button
+                        type="button"
+                        disabled={binderPage === 0}
+                        onClick={() => setBinderPage((p) => Math.max(0, p - 1))}
+                        className="ohara-tactile inline-flex items-center gap-1 rounded-full border-[var(--border-soft)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-bold text-[var(--text-primary)] disabled:opacity-35"
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                        Anterior
+                      </button>
+
+                      <div className="text-center">
+                        <p className="font-display text-xs font-bold text-[var(--text-primary)] sm:text-sm">
+                          Hoja {binderPage + 1} de {binderTotalPages}
+                        </p>
+                        <p className="tabular-nums text-[10px] text-[var(--text-muted)]">
+                          Espacios {binderPage * 9 + 1}–
+                          {Math.min((binderPage + 1) * 9, filteredVariants.length)} de{' '}
+                          {filteredVariants.length}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={binderPage >= binderTotalPages - 1}
+                        onClick={() =>
+                          setBinderPage((p) => Math.min(binderTotalPages - 1, p + 1))
+                        }
+                        className="ohara-tactile inline-flex items-center gap-1 rounded-full border-[var(--border-soft)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-bold text-[var(--text-primary)] disabled:opacity-35"
+                      >
+                        Siguiente
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    {/* Binder Sleeve Sheet (always 3×3) */}
+                    <div className="mx-auto max-w-2xl rounded-3xl border-2 border-[var(--border-strong)] bg-[var(--bg-subtle)]/90 p-3 shadow-[0_6px_0_var(--border-soft)] sm:p-5">
+                      <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+                        {binderSlots.map((slot, idx) =>
+                          slot ? (
+                            <div
+                              key={slot.variantId}
+                              className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)]/70 p-1.5 sm:p-2"
+                            >
+                              {renderCardTile(slot, false)}
+                            </div>
+                          ) : (
+                            <div
+                              key={`empty-${idx}`}
+                              className="flex aspect-[5/7] items-center justify-center rounded-xl border border-dashed border-[var(--border-strong)]/60 bg-[var(--bg-app)]/40 text-[10px] font-semibold text-[var(--text-muted)] opacity-50"
+                            >
+                              Vacío
+                            </div>
+                          )
+                        )}
+                      </div>
+                    </div>
+                  </section>
+                ) : (
+                  <>
+                    <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                      {visibleVariants.map((item) => renderCardTile(item, false))}
+                    </section>
+                    {visibleCount < filteredVariants.length && (
+                      <div
+                        ref={loadMoreRef}
+                        className="flex items-center justify-center py-8 text-xs text-[var(--text-muted)]"
+                      >
+                        Cargando más cartas ({visibleCount} de {filteredVariants.length})...
+                      </div>
+                    )}
+                  </>
                 )}
 
                 {/* Bottom Prev / Next expansion bar so after finishing a set you jump straight to the next */}
@@ -1543,7 +1791,22 @@ export default function App() {
         </div>
       )}
 
-      {/* Share Missing / Wishlist Modal */}
+      {/* Pack / Box Opener Modal */}
+      <PackOpenerModal
+        open={packOpenerOpen}
+        initialSet={selectedSet}
+        sets={sets}
+        language={language}
+        prices={prices}
+        getQuantity={getQuantity}
+        onAddPulledCards={async (ids, lang) => {
+          await bulkAddCopies(ids, lang);
+          showToast(`¡Sobre guardado! +${ids.length} cartas sumadas`);
+        }}
+        onClose={() => setPackOpenerOpen(false)}
+      />
+
+      {/* Share Missing / Wishlist / Trade Modal */}
       {shareModalData && (
         <ShareModal
           open={Boolean(shareModalData)}

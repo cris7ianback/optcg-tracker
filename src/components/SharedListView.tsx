@@ -64,6 +64,12 @@ export function SharedListView({
     if (payload.type === 'wishlist') {
       return who ? `Cartas buscadas de ${who}` : 'Cartas buscadas (★)';
     }
+    if (payload.type === 'duplicates') {
+      const setLabel = payload.setCode ? ` — ${payload.setCode}` : '';
+      return who
+        ? `Repetidas para cambio de ${who}${setLabel}`
+        : `Cartas repetidas para cambio${setLabel}`;
+    }
     const setLabel = payload.setCode
       ? `${payload.setCode}${payload.setName ? ` · ${payload.setName}` : ''}`
       : 'Colección';
@@ -112,7 +118,8 @@ export function SharedListView({
               ) : (
                 <Share2 className="h-3 w-3" />
               )}
-              Lista compartida · {payload.language}
+              {payload.type === 'duplicates' ? 'Lista de cambio / venta' : 'Lista compartida'} ·{' '}
+              {payload.language}
             </span>
             <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
               {title}

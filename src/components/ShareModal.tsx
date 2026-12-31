@@ -51,6 +51,12 @@ export function ShareModal({
     if (type === 'wishlist') {
       return who ? `Cartas buscadas de ${who}` : 'Mis cartas buscadas (★)';
     }
+    if (type === 'duplicates') {
+      const setLabel = setCode ? ` — ${setCode}` : '';
+      return who
+        ? `Repetidas para cambio/venta de ${who}${setLabel}`
+        : `Mis repetidas para cambio/venta${setLabel}`;
+    }
     const setLabel = setCode ? `${setCode}${setName ? ` · ${setName}` : ''}` : 'Mi colección';
     return who ? `Faltantes de ${who} — ${setLabel}` : `Cartas que me faltan — ${setLabel}`;
   }, [type, nickname, setCode, setName]);
@@ -96,7 +102,11 @@ export function ShareModal({
   };
 
   const handleNativeShare = async () => {
-    const shareText = `📚 ${title} (${items.length} cartas)\nMirá las fotos de las cartas que busco en Biblioteca Ohara:`;
+    const subtitle =
+      type === 'duplicates'
+        ? 'Mirá las cartas repetidas que tengo para cambio/venta en Biblioteca Ohara:'
+        : 'Mirá las fotos de las cartas que busco en Biblioteca Ohara:';
+    const shareText = `📚 ${title} (${items.length} cartas)\n${subtitle}`;
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
@@ -136,7 +146,11 @@ export function ShareModal({
             </div>
             <div>
               <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
-                {type === 'wishlist' ? 'Compartir buscadas' : 'Compartir faltantes'}
+                {type === 'wishlist'
+                  ? 'Compartir buscadas'
+                  : type === 'duplicates'
+                  ? 'Compartir repetidas (Trade)'
+                  : 'Compartir faltantes'}
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
                 {items.length} {items.length === 1 ? 'carta' : 'cartas'} · Idioma {language}
