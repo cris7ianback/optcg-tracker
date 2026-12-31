@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Sparkles, Shield, Swords, Flame, Crown } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Sparkles, Shield, Swords, Flame, Crown, RotateCw } from 'lucide-react';
 import type { CardColor, CardItem, CardVariant } from '../types/tcg';
 
 const COLOR_STYLES: Record<
@@ -55,6 +55,47 @@ interface CardVisualProps {
   compact?: boolean;
 }
 
+function buildFallbackChain(primaryUrl: string | undefined, fallbackUrl?: string): string[] {
+  const urls: string[] = [];
+  const pushUnique = (u?: string) => {
+    if (u && !urls.includes(u)) urls.push(u);
+  };
+
+  pushUnique(primaryUrl);
+
+  if (primaryUrl && primaryUrl.includes('wsrv.nl/')) {
+    try {
+      const parsed = new URL(primaryUrl);
+      const rawTarget = parsed.searchParams.get('url');
+      const width = parsed.searchParams.get('w') || '280';
+
+      if (rawTarget) {
+        // Stage 1: Official alternate host images.weserv.nl (separate rate-limit/edge pool)
+        pushUnique(
+          `https://images.weserv.nl/?url=${encodeURIComponent(rawTarget)}&w=${width}&q=74&output=webp`
+        );
+
+        // Stage 2: WordPress Photon global CDN (completely independent infrastructure)
+        const cleanPath = rawTarget.replace(/^https?:\/\//i, '').split('?')[0];
+        pushUnique(`https://i0.wp.com/${cleanPath}?w=${width}&quality=80`);
+
+        // Stage 3: If EN Bandai image 404s (e.g. brand-new set/promo), try JP Bandai host
+        if (cleanPath.startsWith('en.onepiece-cardgame.com/')) {
+          const jpPath = cleanPath.replace(/^en\.onepiece-cardgame\.com\//, 'www.onepiece-cardgame.com/');
+          pushUnique(
+            `https://wsrv.nl/?url=${encodeURIComponent(jpPath)}&w=${width}&q=74&output=webp`
+          );
+        }
+      }
+    } catch {
+      // Ignore URL parse errors
+    }
+  }
+
+  pushUnique(fallbackUrl);
+  return urls;
+}
+
 export function CardVisual({ card, variant, owned, compact = false }: CardVisualProps) {
   const primaryColor = card.colors[0] ?? 'Red';
   const style = COLOR_STYLES[primaryColor];
@@ -62,39 +103,73 @@ export function CardVisual({ card, variant, owned, compact = false }: CardVisual
   const isSP = variant.variantType === 'SP';
   const isFoil = variant.isAltArt;
 
-  const resolvedUrl = (() => {
+  const resolvedUrl = useMemo(() => {
     if (!variant.imageUrl) return undefined;
     if (!compact && variant.imageUrl.includes('wsrv.nl/') && variant.imageUrl.includes('&w=280')) {
       return variant.imageUrl.replace('&w=280&q=74', '&w=600&q=85');
     }
     return variant.imageUrl;
-  })();
+  }, [variant.imageUrl, compact]);
 
-  const [imgSrc, setImgSrc] = useState<string | undefined>(resolvedUrl);
+  const urlChain = useMemo(
+    () => buildFallbackChain(resolvedUrl, variant.fallbackImageUrl),
+    [resolvedUrl, variant.fallbackImageUrl]
+  );
+
+  const [attemptIdx, setAttemptIdx] = useState(0);
+  const [retryNonce, setRetryNonce] = useState(0);
   const [imgLoaded, setImgLoaded] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const retryTimerRef = useRef<number | null>(null);
+
+  const currentSrc = urlChain[attemptIdx]
+    ? retryNonce > 0
+      ? `${urlChain[attemptIdx]}${urlChain[attemptIdx].includes('?') ? '&' : '?'}r=${retryNonce}`
+      : urlChain[attemptIdx]
+    : undefined;
 
   useEffect(() => {
-    setImgSrc(resolvedUrl);
+    setAttemptIdx(0);
+    setRetryNonce(0);
     setImgLoaded(false);
     setImgFailed(false);
+    return () => {
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+      }
+    };
   }, [resolvedUrl]);
 
+  // Handle already-cached images where onLoad may not re-fire after remount
+  useEffect(() => {
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setImgLoaded(true);
+    }
+  }, [currentSrc]);
+
   const handleImgError = () => {
-    if (variant.fallbackImageUrl && imgSrc !== variant.fallbackImageUrl) {
-      setImgSrc(variant.fallbackImageUrl);
+    if (attemptIdx + 1 < urlChain.length) {
+      // Short jittered backoff so concurrent rate-limit bursts don't collide again
+      const delay = 250 + attemptIdx * 350 + Math.floor(Math.random() * 250);
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+      }
+      retryTimerRef.current = window.setTimeout(() => {
+        setAttemptIdx((prev) => prev + 1);
+      }, delay);
       return;
     }
-    if (imgSrc?.includes('optcgapi.com/media/static/Card_Images/')) {
-      const fileId = imgSrc.split('/').pop()?.replace(/\.(jpg|png)$/i, '');
-      if (fileId) {
-        // Strip Django random hash suffixes (e.g. OP17-045_jHQDLDk -> OP17-045)
-        const cleanId = fileId.replace(/_[A-Za-z0-9]{7}$/, '');
-        setImgSrc(`https://wsrv.nl/?url=en.onepiece-cardgame.com/images/cardlist/card/${cleanId}.png&output=webp`);
-        return;
-      }
-    }
     setImgFailed(true);
+  };
+
+  const handleManualRetry = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setImgFailed(false);
+    setImgLoaded(false);
+    setAttemptIdx(0);
+    setRetryNonce((n) => n + 1);
   };
 
   return (
@@ -112,7 +187,7 @@ export function CardVisual({ card, variant, owned, compact = false }: CardVisual
       ].join(' ')}
     >
       {/* Background artwork layer */}
-      {imgSrc && !imgFailed ? (
+      {currentSrc && !imgFailed ? (
         <>
           {!imgLoaded && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-[var(--bg-subtle)] p-3 text-center">
@@ -126,7 +201,8 @@ export function CardVisual({ card, variant, owned, compact = false }: CardVisual
             </div>
           )}
           <img
-            src={imgSrc}
+            ref={imgRef}
+            src={currentSrc}
             alt={`${card.name} — ${variant.label}`}
             className={`h-full w-full object-cover transition-opacity duration-300 ${
               imgLoaded ? 'opacity-100' : 'opacity-0'
@@ -150,6 +226,26 @@ export function CardVisual({ card, variant, owned, compact = false }: CardVisual
         >
           {/* Foil shimmer overlay for Alt Art / Parallel / SP / Manga */}
           {isFoil && <div className="foil-shimmer pointer-events-none absolute inset-0" />}
+
+          {/* Manual retry pill if all CDNs failed (e.g. offline/flaky mobile signal) */}
+          {resolvedUrl && (
+            <span
+              role="button"
+              tabIndex={0}
+              onClick={handleManualRetry}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleManualRetry(e as unknown as React.MouseEvent);
+                }
+              }}
+              className="absolute right-2 bottom-2 z-20 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-1 text-[10px] font-semibold text-white/90 backdrop-blur-xs transition hover:bg-black/90"
+              title="Reintentar cargar imagen"
+            >
+              <RotateCw className="h-3 w-3" />
+              Reintentar
+            </span>
+          )}
 
           {/* Top row: Cost/Life & Power */}
           <div className="relative z-10 flex items-start justify-between gap-1">
