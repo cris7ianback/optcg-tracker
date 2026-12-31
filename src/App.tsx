@@ -16,6 +16,7 @@ import {
   Plus,
   ScanLine,
   Search,
+  Share2,
   SlidersHorizontal,
   Star,
   Sun,
@@ -29,18 +30,22 @@ import { AuthModal } from './components/AuthModal';
 import { CardDetailModal } from './components/CardDetailModal';
 import { CardScannerModal } from './components/CardScannerModal';
 import { CardVisual } from './components/CardVisual';
+import { SharedListView } from './components/SharedListView';
+import { ShareModal } from './components/ShareModal';
 import { TopValueView } from './components/TopValueView';
 import { WorldMap } from './components/WorldMap';
 import {
   fetchAllSetMeta,
   fetchAllSets,
   fetchSetCards,
+  findCardVariantsByIds,
   flattenCards,
   getStoredSetCovers,
   getStoredSetTotals,
   prefetchSetCards,
   searchGlobalCards,
 } from './services/optcgApi';
+import { parseShareHash, type ShareListType, type SharePayload } from './services/shareService';
 import {
   fetchMarketPrices,
   formatUsd,
@@ -86,6 +91,7 @@ function getInitialTheme(): ThemeMode {
 export default function App() {
   const {
     collection,
+    wishlist,
     user,
     syncStatus,
     syncMessage,
@@ -133,6 +139,16 @@ export default function App() {
   } | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [sharedList, setSharedList] = useState<SharePayload | null>(() =>
+    parseShareHash(window.location.hash)
+  );
+  const [shareModalData, setShareModalData] = useState<{
+    type: ShareListType;
+    setCode?: string;
+    setName?: string;
+    items: FlattenedVariant[];
+  } | null>(null);
+  const [loadingShareWishlist, setLoadingShareWishlist] = useState(false);
   const [confirmMarkIds, setConfirmMarkIds] = useState<string[] | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -197,11 +213,16 @@ export default function App() {
     const onScroll = () => {
       setShowScrollTop(window.scrollY > 480);
     };
+    const onHashChange = () => {
+      setSharedList(parseShareHash(window.location.hash));
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('hashchange', onHashChange);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('hashchange', onHashChange);
     };
   }, [selectedDetail, authOpen]);
 
@@ -444,6 +465,38 @@ export default function App() {
     };
   }, [selectedSet, sets]);
 
+  const wishlistIdsForLang = useMemo(() => {
+    const suffix = `::${language}`;
+    return Object.keys(wishlist)
+      .filter((key) => wishlist[key] && key.endsWith(suffix))
+      .map((key) => key.slice(0, -suffix.length));
+  }, [wishlist, language]);
+
+  const handleOpenShareWishlist = async () => {
+    if (wishlistIdsForLang.length === 0) return;
+    setLoadingShareWishlist(true);
+    try {
+      const resolved = await findCardVariantsByIds(wishlistIdsForLang, language, sets);
+      if (resolved.length === 0) {
+        showToast('No se pudieron cargar las cartas buscadas');
+        return;
+      }
+      setShareModalData({
+        type: 'wishlist',
+        items: resolved,
+      });
+    } finally {
+      setLoadingShareWishlist(false);
+    }
+  };
+
+  const handleExitSharedList = () => {
+    setSharedList(null);
+    if (window.location.hash.includes('share=')) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  };
+
   const activeFilterCount =
     (color !== 'ALL' ? 1 : 0) + (rarity !== 'ALL' ? 1 : 0) + (variantType !== 'ALL' ? 1 : 0);
 
@@ -609,6 +662,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => {
+              handleExitSharedList();
               setSelectedSet(null);
               setShowTopValue(false);
             }}
@@ -731,8 +785,17 @@ export default function App() {
           </div>
         )}
 
-        {/* VIEW 0: TOP VALUE / MOST EXPENSIVE CARDS */}
-        {!selectedSet && showTopValue ? (
+        {/* VIEW -1: SHARED LIST OPENED FROM FRIEND LINK */}
+        {sharedList ? (
+          <SharedListView
+            payload={sharedList}
+            sets={sets}
+            prices={prices}
+            onExit={handleExitSharedList}
+            onOpenDetail={(card, variantId) => setSelectedDetail({ card, variantId })}
+          />
+        ) : !selectedSet && showTopValue ? (
+          /* VIEW 0: TOP VALUE / MOST EXPENSIVE CARDS */
           <TopValueView
             collection={collection}
             language={language}
@@ -868,7 +931,7 @@ export default function App() {
                 </div>
 
                 {!globalQuery && (
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex flex-wrap shrink-0 items-center gap-2">
                     <button
                       type="button"
                       onClick={() => {
@@ -880,6 +943,23 @@ export default function App() {
                       <Trophy className="h-3.5 w-3.5" />
                       <span>Top Valor</span>
                     </button>
+
+                    {wishlistIdsForLang.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={loadingShareWishlist}
+                        onClick={handleOpenShareWishlist}
+                        className="ohara-tactile inline-flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded-full border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-bold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] sm:flex-initial"
+                        title="Generar link para compartir tus cartas buscadas (★)"
+                      >
+                        {loadingShareWishlist ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Share2 className="h-3.5 w-3.5 text-[var(--accent)]" />
+                        )}
+                        <span>Buscadas ({wishlistIdsForLang.length})</span>
+                      </button>
+                    )}
 
                     {lastVisitedSet && (
                       <button
@@ -1114,6 +1194,32 @@ export default function App() {
                   >
                     <Zap className={`h-3.5 w-3.5 ${quickMode ? 'fill-current' : ''}`} />
                     Rápido
+                  </button>
+
+                  {/* Share missing cards of this expansion */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const missingItems = allVariantsInSet.filter((item) => {
+                        if (setMode === 'base' && item.variant.isAltArt) return false;
+                        return getQuantity(item.variantId, language) === 0;
+                      });
+                      if (missingItems.length === 0) {
+                        showToast('¡Ya completaste esta edición! No te falta ninguna carta');
+                        return;
+                      }
+                      setShareModalData({
+                        type: 'missing',
+                        setCode: selectedSet.code,
+                        setName: selectedSet.name,
+                        items: missingItems,
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                    title="Generar link para compartir las cartas que te faltan de esta edición"
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
+                    Compartir faltantes
                   </button>
 
                   {/* Mark all visible missing cards as owned (qty=1) */}
@@ -1413,6 +1519,26 @@ export default function App() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Share Missing / Wishlist Modal */}
+      {shareModalData && (
+        <ShareModal
+          open={Boolean(shareModalData)}
+          type={shareModalData.type}
+          language={language}
+          setCode={shareModalData.setCode}
+          setName={shareModalData.setName}
+          items={shareModalData.items}
+          prices={prices}
+          onClose={() => setShareModalData(null)}
+          onPreview={(urlHash) => {
+            setShareModalData(null);
+            window.location.hash = urlHash;
+            setSharedList(parseShareHash(urlHash));
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        />
       )}
 
       {/* Floating Quick-Mode Bar */}
