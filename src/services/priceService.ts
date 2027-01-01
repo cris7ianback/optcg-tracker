@@ -1,7 +1,7 @@
 // Daily TCGPlayer market prices (USD) fetched in background from optcgapi.com
 // Cached compactly in localStorage for 12 hours (~90KB) so startup stays instant.
 
-const PRICE_CACHE_KEY = 'ohara_tcgplayer_prices_v3';
+const PRICE_CACHE_KEY = 'ohara_tcgplayer_prices_v4';
 const PRICE_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
 
 interface PriceRow {
@@ -10,6 +10,11 @@ interface PriceRow {
   set_id?: string | null;
   card_name?: string | null;
   market_price?: number | null;
+}
+
+export function makeDonVariantId(cardImageId: string): string {
+  const clean = (cardImageId || 'DON').trim().toUpperCase().replace(/[^A-Z0-9_]/g, '');
+  return `DON-${clean}`;
 }
 
 const SPECIAL_VARIANT_RE =
@@ -73,15 +78,17 @@ export async function fetchMarketPrices(): Promise<PriceMap> {
 
   inflightPromise = (async () => {
     try {
-      const [setsRes, decksRes, promosRes] = await Promise.all([
+      const [setsRes, decksRes, promosRes, donsRes] = await Promise.all([
         fetch('https://optcgapi.com/api/allSetCards/'),
         fetch('https://optcgapi.com/api/allSTCards/'),
         fetch('https://optcgapi.com/api/allPromos/'),
+        fetch('https://optcgapi.com/api/allDonCards/'),
       ]);
 
       const setRows: PriceRow[] = setsRes.ok ? await setsRes.json() : [];
       const deckRows: PriceRow[] = decksRes.ok ? await decksRes.json() : [];
       const promoRows: PriceRow[] = promosRes.ok ? await promosRes.json() : [];
+      const donRows: PriceRow[] = donsRes.ok ? await donsRes.json() : [];
 
       const map: PriceMap = {};
       // Track quality tier per key so base cards never get overwritten by mis-tagged SP/Alt Art prices:
@@ -133,6 +140,17 @@ export async function fetchMarketPrices(): Promise<PriceMap> {
         );
         if (!(prizeKey in map)) {
           map[prizeKey] = Math.round(price * 100) / 100;
+        }
+      }
+
+      // Also store prices for DON!! cards (Gold DON!!, Character DON!!, Event DON!!, etc.)
+      for (const row of donRows) {
+        const price = row.market_price;
+        if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) continue;
+        if (!row.card_image_id) continue;
+        const donKey = makeDonVariantId(row.card_image_id);
+        if (!(donKey in map)) {
+          map[donKey] = Math.round(price * 100) / 100;
         }
       }
 

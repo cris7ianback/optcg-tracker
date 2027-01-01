@@ -1,5 +1,5 @@
 import { CARD_CATALOG, CARD_SETS } from '../data/catalog';
-import { makePrizeVariantId } from './priceService';
+import { makeDonVariantId, makePrizeVariantId } from './priceService';
 import type {
   CardColor,
   CardItem,
@@ -17,9 +17,9 @@ import type {
 // Served via jsDelivr global edge CDN for fast JSON loads
 const PUNK_CDN_ROOT = 'https://cdn.jsdelivr.net/gh/buhbbl/punk-records@main';
 
-const SETS_CACHE_PREFIX = 'punk_sets_v4_';
+const SETS_CACHE_PREFIX = 'punk_sets_v5_';
 const SET_CARDS_CACHE_PREFIX = 'punk_cards_v4_';
-const SET_TOTALS_PREFIX = 'punk_set_totals_v4_';
+const SET_TOTALS_PREFIX = 'punk_set_totals_v5_';
 const SET_COVERS_PREFIX = 'punk_set_covers_v2_';
 const CACHE_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
 
@@ -151,7 +151,7 @@ function toTitleCase(input: string): string {
 function detectSeries(code: string, prefix?: string | null): SetSeries {
   const upper = code.toUpperCase();
   const pref = (prefix ?? '').toUpperCase();
-  if (upper === 'PROMO' || upper === 'P' || upper === 'OTHER' || upper === 'PRIZE') return 'Promo';
+  if (upper === 'PROMO' || upper === 'P' || upper === 'OTHER' || upper === 'PRIZE' || upper === 'DON' || upper === 'DON!!') return 'Promo';
   if (upper === 'FAMILY') return 'Starter Deck';
   if (upper.startsWith('EB') || pref.includes('EXTRA BOOSTER')) return 'Extra Booster';
   if (upper.startsWith('PRB') || pref.includes('PREMIUM BOOSTER')) return 'Premium Booster';
@@ -161,10 +161,11 @@ function detectSeries(code: string, prefix?: string | null): SetSeries {
 
 function naturalSetSortKey(code: string): number {
   const upper = code.toUpperCase();
+  if (upper === 'DON!!' || upper === 'DON') return 9995;
+  if (upper === 'FAMILY') return 9996;
   if (upper === 'OTHER') return 9997;
   if (upper === 'PROMO') return 9998;
   if (upper === 'PRIZE') return 9999;
-  if (upper === 'FAMILY') return 9996;
   const match = code.match(/(\d+)/);
   return match ? parseInt(match[1], 10) : 999;
 }
@@ -330,7 +331,7 @@ export async function fetchAllSets(language: CardLanguage = 'EN'): Promise<CardS
       });
     }
 
-    // Add dedicated Tournament & Prize Promos island (Winner, Championship, Judge, Event Packs, etc.)
+    // Add dedicated Tournament & Prize Promos island + DON!! Cards island
     if (language === 'EN' && !parsed.some((s) => s.id === 'PRIZE')) {
       parsed.push({
         id: 'PRIZE',
@@ -341,6 +342,19 @@ export async function fetchAllSets(language: CardLanguage = 'EN'): Promise<CardS
         accentColor: '#f59e0b',
         tagline: 'Championship · Winner · Judge · Tournament · Event Packs · Pre-Release',
         packId: 'optcgapi_promos',
+        apiKind: 'set',
+      });
+    }
+    if (!parsed.some((s) => s.id === 'DON')) {
+      parsed.push({
+        id: 'DON',
+        code: 'DON!!',
+        name: 'Cartas DON!! (Gold & Especiales)',
+        series: 'Promo',
+        releaseDate: '',
+        accentColor: '#ef4444',
+        tagline: 'Gold DON!! · PRB Character DON!! · Boosters · Eventos',
+        packId: 'optcgapi_dons',
         apiKind: 'set',
       });
     }
@@ -622,6 +636,7 @@ export async function findCardVariantsByIds(
 
     const results: FlattenedVariant[] = [];
     const missingPrizeIds: string[] = [];
+    const missingDonIds: string[] = [];
 
     for (const requestedId of variantIds) {
       const upper = requestedId.trim().toUpperCase();
@@ -629,6 +644,8 @@ export async function findCardVariantsByIds(
       if (!found) {
         if (upper.startsWith('PRIZE-')) {
           missingPrizeIds.push(upper);
+        } else if (upper.startsWith('DON-')) {
+          missingDonIds.push(upper);
         }
         continue;
       }
@@ -672,25 +689,44 @@ export async function findCardVariantsByIds(
       results.push({ variantId: fullId, card, variant });
     }
 
-    // Also resolve any Tournament / Prize cards owned by the user (e.g. for Top Valor)
-    if (missingPrizeIds.length > 0 && language === 'EN') {
-      const prizeSet = sets.find((s) => s.id === 'PRIZE');
-      if (prizeSet) {
-        const prizeCards = await fetchSetCards(prizeSet, language);
-        const prizeById = new Map<string, FlattenedVariant>();
-        for (const fv of flattenCards(prizeCards)) {
-          prizeById.set(fv.variantId.toUpperCase(), fv);
+    // Also resolve any Tournament / Prize or DON!! cards owned by the user (e.g. for Top Valor / Shared Lists)
+    if (missingPrizeIds.length > 0 || missingDonIds.length > 0) {
+      const byOrder = new Map<string, FlattenedVariant>();
+      for (const r of results) byOrder.set(r.variantId.toUpperCase(), r);
+
+      if (missingPrizeIds.length > 0 && language === 'EN') {
+        const prizeSet = sets.find((s) => s.id === 'PRIZE');
+        if (prizeSet) {
+          const prizeCards = await fetchSetCards(prizeSet, language);
+          const prizeById = new Map<string, FlattenedVariant>();
+          for (const fv of flattenCards(prizeCards)) {
+            prizeById.set(fv.variantId.toUpperCase(), fv);
+          }
+          for (const pid of missingPrizeIds) {
+            const hit = prizeById.get(pid);
+            if (hit) byOrder.set(pid, hit);
+          }
         }
-        const byOrder = new Map<string, FlattenedVariant>();
-        for (const r of results) byOrder.set(r.variantId.toUpperCase(), r);
-        for (const pid of missingPrizeIds) {
-          const hit = prizeById.get(pid);
-          if (hit) byOrder.set(pid, hit);
-        }
-        return variantIds
-          .map((id) => byOrder.get(id.trim().toUpperCase()))
-          .filter((item): item is FlattenedVariant => Boolean(item));
       }
+
+      if (missingDonIds.length > 0) {
+        const donSet = sets.find((s) => s.id === 'DON');
+        if (donSet) {
+          const donCards = await fetchSetCards(donSet, language);
+          const donById = new Map<string, FlattenedVariant>();
+          for (const fv of flattenCards(donCards)) {
+            donById.set(fv.variantId.toUpperCase(), fv);
+          }
+          for (const did of missingDonIds) {
+            const hit = donById.get(did);
+            if (hit) byOrder.set(did, hit);
+          }
+        }
+      }
+
+      return variantIds
+        .map((id) => byOrder.get(id.trim().toUpperCase()))
+        .filter((item): item is FlattenedVariant => Boolean(item));
     }
 
     return results;
@@ -792,6 +828,68 @@ async function fetchPrizeCards(language: CardLanguage): Promise<CardItem[]> {
   return cards;
 }
 
+interface OptcgApiDonRow {
+  card_name?: string | null;
+  optcg_don_name?: string | null;
+  card_text?: string | null;
+  card_image_id?: string | null;
+  card_image?: string | null;
+  set_name?: string | null;
+  set_id?: string | null;
+}
+
+async function fetchDonCards(): Promise<CardItem[]> {
+  const res = await fetch('https://optcgapi.com/api/allDonCards/');
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const rows: OptcgApiDonRow[] = await res.json();
+
+  const seenIds = new Set<string>();
+  const cards: CardItem[] = [];
+
+  for (const row of rows) {
+    if (!row.card_image_id) continue;
+    const variantId = makeDonVariantId(row.card_image_id);
+    if (seenIds.has(variantId)) continue;
+    seenIds.add(variantId);
+
+    const displayName = (row.card_name || row.optcg_don_name || 'DON!! Card').trim();
+    const originSet = row.set_id?.trim() || 'DON!!';
+    const isGoldOrAlt = /gold|alt|alternate|foil|championship|winner|anniversary|super|prb/i.test(
+      `${displayName} ${row.optcg_don_name ?? ''} ${row.set_name ?? ''}`
+    );
+
+    const rawImg = row.card_image?.trim();
+    const proxiedImg = rawImg
+      ? `https://wsrv.nl/?url=${encodeURIComponent(rawImg.replace(/^https?:\/\//i, ''))}&w=280&q=74&il&output=webp`
+      : undefined;
+
+    const variant: CardVariant = {
+      id: variantId,
+      variantType: isGoldOrAlt ? 'SP' : 'Normal',
+      label: row.set_name ? `${originSet} · ${row.set_name}` : originSet,
+      isAltArt: isGoldOrAlt,
+      imageUrl: proxiedImg,
+      fallbackImageUrl: rawImg || undefined,
+    };
+
+    cards.push({
+      id: variantId,
+      setId: 'DON',
+      cardNumber: originSet,
+      name: displayName,
+      cardType: 'DON!!',
+      colors: ['Red'],
+      rarity: 'P',
+      traits: row.set_name ? [row.set_name] : [],
+      effect: row.card_text?.trim() || 'Your Turn +1000',
+      variants: [variant],
+    });
+  }
+
+  cards.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  return cards;
+}
+
 export async function fetchSetCards(
   set: CardSet,
   language: CardLanguage = 'EN'
@@ -817,6 +915,16 @@ export async function fetchSetCards(
         memorySetCards.set(memKey, prizeCards);
         writeCache(cacheKey, prizeCards);
         return prizeCards;
+      }
+    }
+
+    if (set.id === 'DON') {
+      const donCards = await fetchDonCards();
+      if (donCards.length > 0) {
+        saveSetTotal(set.id, donCards.length, language);
+        memorySetCards.set(memKey, donCards);
+        writeCache(cacheKey, donCards);
+        return donCards;
       }
     }
 

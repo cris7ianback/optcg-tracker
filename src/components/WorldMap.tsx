@@ -312,6 +312,12 @@ export function WorldMap({
                             <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 text-amber-950">
                               <Trophy className="h-7 w-7 drop-shadow-xs" />
                             </div>
+                          ) : set.id === 'DON' ? (
+                            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-red-500 via-rose-600 to-amber-500 text-white">
+                              <span className="font-display text-xs font-extrabold tracking-tight drop-shadow-xs">
+                                DON!!
+                              </span>
+                            </div>
                           ) : (
                             <img
                               src={coverUrl}
@@ -434,6 +440,12 @@ export function WorldMap({
                           {set.id === 'PRIZE' ? (
                             <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 text-amber-950">
                               <Trophy className="h-6 w-6" />
+                            </div>
+                          ) : set.id === 'DON' ? (
+                            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-red-500 via-rose-600 to-amber-500 text-white">
+                              <span className="font-display text-[11px] font-extrabold tracking-tight">
+                                DON!!
+                              </span>
                             </div>
                           ) : (
                             <img
