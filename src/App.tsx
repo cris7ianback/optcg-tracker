@@ -35,12 +35,19 @@ import { AuthModal } from './components/AuthModal';
 import { CardDetailModal } from './components/CardDetailModal';
 import { CardScannerModal } from './components/CardScannerModal';
 import { CardVisual } from './components/CardVisual';
+import { CustomCardModal } from './components/CustomCardModal';
 import { PackOpenerModal } from './components/PackOpenerModal';
 import { SharedListView } from './components/SharedListView';
 import { ShareModal } from './components/ShareModal';
 import { StatsView } from './components/StatsView';
 import { TopValueView } from './components/TopValueView';
 import { WorldMap } from './components/WorldMap';
+import {
+  customCardToFlattened,
+  loadCustomCards,
+  saveCustomCards,
+  type CustomCardEntry,
+} from './services/customCards';
 import {
   fetchAllSetMeta,
   fetchAllSets,
@@ -131,6 +138,8 @@ export default function App() {
   const [showTopValue, setShowTopValue] = useState(false);
   const [showStats, setShowStats] = useState(false);
   const [packOpenerOpen, setPackOpenerOpen] = useState(false);
+  const [customModalOpen, setCustomModalOpen] = useState(false);
+  const [customCards, setCustomCards] = useState<CustomCardEntry[]>(() => loadCustomCards());
   const [viewMode, setViewMode] = useState<'grid' | 'binder'>('grid');
   const [binderPage, setBinderPage] = useState(0);
   const [setCards, setSetCards] = useState<CardItem[]>([]);
@@ -295,9 +304,18 @@ export default function App() {
     let cancelled = false;
     setSearchingGlobal(true);
     const timer = setTimeout(() => {
+      const qLower = trimmed.toLowerCase();
+      const customMatches = customCards
+        .filter(
+          (c) =>
+            c.language === language &&
+            `${c.name} ${c.cardNumber} ${c.setLabel}`.toLowerCase().includes(qLower)
+        )
+        .map(customCardToFlattened);
+
       searchGlobalCards(trimmed, language, sets, 60).then((res) => {
         if (cancelled) return;
-        setGlobalResults(res);
+        setGlobalResults([...customMatches, ...res].slice(0, 60));
         setSearchingGlobal(false);
       });
     }, 180);
@@ -306,7 +324,7 @@ export default function App() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [globalQuery, language, sets, selectedSet]);
+  }, [globalQuery, language, sets, selectedSet, customCards]);
 
   // Load all cards when user selects an island/expansion on the map
   useEffect(() => {
@@ -371,6 +389,18 @@ export default function App() {
     isWishlisted,
   ]);
 
+  // Merge custom card prices into price lookup so custom cards show their USD value too
+  const effectivePrices = useMemo(() => {
+    if (customCards.length === 0) return prices;
+    const merged: PriceMap = { ...prices };
+    for (const c of customCards) {
+      if (typeof c.priceUsd === 'number' && c.priceUsd > 0) {
+        merged[c.id.toUpperCase()] = c.priceUsd;
+      }
+    }
+    return merged;
+  }, [prices, customCards]);
+
   // Global summary for the Map header (including estimated TCGPlayer portfolio value)
   const globalStats = useMemo(() => {
     const suffix = `::${language}`;
@@ -382,7 +412,7 @@ export default function App() {
         unique += 1;
         copies += qty;
         const variantId = key.slice(0, -suffix.length);
-        const unitPrice = lookupVariantPrice(prices, variantId);
+        const unitPrice = lookupVariantPrice(effectivePrices, variantId);
         if (unitPrice !== null) {
           totalValueUsd += unitPrice * qty;
         }
@@ -392,7 +422,7 @@ export default function App() {
     const missing = total > 0 ? Math.max(0, total - unique) : 0;
     const pct = total > 0 ? Math.min(100, Math.round((unique / total) * 1000) / 10) : 0;
     return { unique, copies, total, missing, pct, totalValueUsd };
-  }, [collection, language, sets, setTotals, prices]);
+  }, [collection, language, sets, setTotals, effectivePrices]);
 
   // Current set progress: Base Set vs Alt Arts vs Master Set + set value
   const setProgress = useMemo(() => {
@@ -614,7 +644,7 @@ export default function App() {
     const qty = getQuantity(variantId, language);
     const wished = isWishlisted(variantId, language);
     const isFlashing = justUpdatedId === variantId;
-    const unitPrice = lookupVariantPrice(prices, variantId);
+    const unitPrice = lookupVariantPrice(effectivePrices, variantId);
 
     return (
       <article key={variantId} className="group flex flex-col">
@@ -673,8 +703,8 @@ export default function App() {
           )}
         </div>
 
-        <div className="mt-2 flex items-center justify-between gap-2 px-0.5">
-          <div className="min-w-0">
+        <div className="mt-2 flex items-start justify-between gap-2 px-0.5">
+          <div className="min-w-0 flex-1">
             <p
               className="truncate text-xs font-semibold text-[var(--text-primary)]"
               title={card.name}
@@ -685,12 +715,12 @@ export default function App() {
               {showSetTag ? `${card.setId} · ` : ''}
               {card.cardNumber}
               {variant.isAltArt ? ` · ${variant.variantType}` : ''}
-              {unitPrice !== null ? (
-                <span className="ml-1 font-semibold text-[var(--accent-warm)]">
-                  · {formatUsd(unitPrice)}
-                </span>
-              ) : null}
             </p>
+            {unitPrice !== null && (
+              <p className="tabular-nums mt-0.5 text-[11px] font-bold text-[var(--accent-warm)]">
+                {formatUsd(unitPrice)}
+              </p>
+            )}
           </div>
 
           <div className="flex shrink-0 items-center gap-0.5 rounded-full border border-[var(--border-soft)] bg-[var(--bg-surface)] p-0.5 shadow-2xs">
@@ -1089,6 +1119,20 @@ export default function App() {
                         <span>Buscadas ({wishlistIdsForLang.length})</span>
                       </button>
                     )}
+
+                    <button
+                      type="button"
+                      onClick={() => setCustomModalOpen(true)}
+                      className="ohara-tactile inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-bold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                      title="Agregar una carta personalizada o promo recién anunciada"
+                    >
+                      <Plus className="h-3.5 w-3.5 text-[var(--accent)]" />
+                      <span>
+                        + Carta{customCards.filter((c) => c.language === language).length > 0
+                          ? ` (${customCards.filter((c) => c.language === language).length})`
+                          : ''}
+                      </span>
+                    </button>
 
                     {lastVisitedSet && (
                       <button
@@ -1801,6 +1845,32 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* Custom Card Modal */}
+      <CustomCardModal
+        open={customModalOpen}
+        language={language}
+        existingCards={customCards}
+        onAdd={(entry) => {
+          const next = [entry, ...customCards];
+          setCustomCards(next);
+          saveCustomCards(next);
+          void adjustQuantity(entry.id, entry.language, 1);
+          showToast(`Carta "${entry.name}" agregada`);
+        }}
+        onDelete={(id) => {
+          const target = customCards.find((c) => c.id === id);
+          const next = customCards.filter((c) => c.id !== id);
+          setCustomCards(next);
+          saveCustomCards(next);
+          if (target) {
+            const curr = getQuantity(target.id, target.language);
+            if (curr > 0) void adjustQuantity(target.id, target.language, -curr);
+          }
+          showToast('Carta personalizada eliminada');
+        }}
+        onClose={() => setCustomModalOpen(false)}
+      />
 
       {/* Pack / Box Opener Modal */}
       <PackOpenerModal

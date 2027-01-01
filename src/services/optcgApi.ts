@@ -524,6 +524,33 @@ export async function searchGlobalCards(
       if (results.length >= limit) break;
     }
 
+    // Also search Tournament / Prize Promos (1,082) & DON!! cards (187) if space remains
+    if (results.length < limit) {
+      const extraSets = sets.filter(
+        (s) => s.id === 'DON' || (language === 'EN' && s.id === 'PRIZE')
+      );
+      const extraCardLists = await Promise.all(
+        extraSets.map((s) => fetchSetCards(s, language).catch(() => []))
+      );
+      for (const list of extraCardLists) {
+        for (const fv of flattenCards(list)) {
+          const hay = [
+            fv.card.name,
+            fv.card.cardNumber,
+            fv.variant.label,
+            fv.card.setId,
+            ...fv.card.traits,
+          ]
+            .join(' ')
+            .toLowerCase();
+          if (!hay.includes(q)) continue;
+          results.push(fv);
+          if (results.length >= limit) break;
+        }
+        if (results.length >= limit) break;
+      }
+    }
+
     return results;
   } catch {
     return [];
